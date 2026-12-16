@@ -79,8 +79,12 @@ function fitZoom(from, to, w, h) {
 
 let state = null;
 
-/** Draw (or redraw) the map in `container`. style: "satellite" | "street". */
-export function renderMap(container, from, to, style = "satellite") {
+/**
+ * Draw (or redraw) the map in `container`. style: "satellite" | "street".
+ * overlay(container, view), if given, adds extra marks under the two points;
+ * view has toXY(lat, lon) and the visible bounds {north, south, east, west}.
+ */
+export function renderMap(container, from, to, style = "satellite", overlay = null) {
   // Draw across the 180° line the short way.
   let toLon = to.lon;
   if (toLon - from.lon > 180) toLon -= 360;
@@ -92,8 +96,13 @@ export function renderMap(container, from, to, style = "satellite") {
     state.from.lat === from.lat && state.from.lon === from.lon &&
     state.to.lat === target.lat && state.to.lon === target.lon;
   const zoom = same ? state.zoom : fitZoom(from, target, w, h);
-  state = { container, from, to: target, style, zoom };
+  state = { container, from, to: target, style, zoom, overlay };
   draw();
+}
+
+/** Draw the current map again, for example after the overlay's data has loaded. */
+export function redrawMap() {
+  if (state) draw();
 }
 
 function draw() {
@@ -107,6 +116,15 @@ function draw() {
   container.replaceChildren();
   drawTiles(container, style, zoom, left, top, w, h,
     () => container.appendChild(offlineNotice("Map needs signal. The bearings above still work.")));
+
+  if (state.overlay) {
+    const nw = unproject(left, top, zoom), se = unproject(left + w, top + h, zoom);
+    state.overlay(container, {
+      toXY: (lat, lon) => { const p = project(lat, lon, zoom); return { x: p.x - left, y: p.y - top }; },
+      bounds: { north: nw.lat, south: se.lat, west: nw.lon, east: se.lon },
+      width: w, height: h,
+    });
+  }
 
   const ax = a.x - left, ay = a.y - top, bx = b.x - left, by = b.y - top;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

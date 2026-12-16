@@ -50,6 +50,7 @@
       <div class="to-actions">
         <button type="button" id="pickBtn" class="link">Pick on map</button>
         <button type="button" id="pasteBtn" class="link">Paste</button>
+        <button type="button" id="nearbyBtn" class="link">Nearby</button>
       </div>
     </div>
     <input id="toInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -60,6 +61,7 @@
       <button type="button" id="saveSiteBtn">Save</button>
       <button type="button" id="deleteSiteBtn" hidden>Delete</button>
     </div>
+    <div id="nearbyPanel" class="nearby" hidden></div>
   </section>
 
   <section class="results" id="results" hidden>
@@ -88,6 +90,8 @@
     </div>
   </section>
 
+  <section class="card" id="siteCard" hidden></section>
+
   <section class="card" id="mapCard" hidden>
     <div class="map-tools">
       <div class="seg" role="group" aria-label="Map style">
@@ -101,6 +105,7 @@
 
   <footer>
     Bearings on the WGS84 ellipsoid. Magnetic from WMM2025 (valid to 2030).<br>
+    Tower and licence data: Based on Australian Communications and Media Authority information.<br>
     Nothing you enter leaves this device.
   </footer>
 </main>

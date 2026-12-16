@@ -1,10 +1,12 @@
 // Keeps a copy of the page on the device so it works without signal.
 // Change CACHE whenever any file below changes, so devices pick up the update.
-const CACHE = "ab-v3";
+const CACHE = "ab-v4";
 const FILES = [
   "./",
   "index.html",
   "css/style.css",
+  "js/acma.js",
+  "js/acma-ui.js",
   "js/app.js",
   "js/calc.js",
   "js/format.js",
@@ -32,10 +34,23 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// ACMA site files (data/): fetched only when first used, from the network
+// when there is signal (so updates arrive), else the copy kept last time.
 // Page files: from the saved copy first. Map tiles and anything else: straight to the network.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (url.pathname.includes("/data/")) {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+          return res;
+        })
+        .catch(() => caches.match(e.request).then((hit) => hit || Promise.reject(new Error("offline")))),
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request)),
   );

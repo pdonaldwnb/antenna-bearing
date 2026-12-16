@@ -7,6 +7,7 @@ import { fmtBearing, fmtDistance, fmtDecl, fmtUncertainty } from "./format.js";
 import { listSites, saveSite, deleteSite } from "./sites.js";
 import { renderMap } from "./map.js";
 import { openPicker } from "./picker.js";
+import { initNearby, mapOverlay, showSiteCard } from "./acma-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const SETTLED_ACCURACY_M = 10;
@@ -157,7 +158,7 @@ function update() {
   const ready = from && to;
   $("results").hidden = !ready;
   $("mapCard").hidden = !ready;
-  if (!ready) return;
+  if (!ready) { showSiteCard(to, null); return; }
 
   const r = computeLink(from, to, from.accuracy || 0);
   const warnings = [];
@@ -170,6 +171,7 @@ function update() {
     showWarnings(warnings);
     $("resultBody").hidden = true;
     $("mapCard").hidden = true;
+    showSiteCard(to, null);
     return;
   }
   $("resultBody").hidden = false;
@@ -189,6 +191,7 @@ function update() {
   $("rBackTrue").textContent = fmtBearing(r.backTrue);
   $("rBackMag").textContent = fmtBearing(r.backMag);
   $("rBackDecl").textContent = fmtDecl(r.declTo);
+  showSiteCard(to, r);
 
   $("gmapsLink").href = `https://www.google.com/maps/search/?api=1&query=${to.lat},${to.lon}`;
   drawMap(from, to);
@@ -204,7 +207,7 @@ function drawMap(from, to, force = false) {
   const moved = (p, q) => !q || inverse(p.lat, p.lon, q.lat, q.lon).distance > 10;
   if (!force && lastMap && lastMap.style === mapStyle && !moved(from, lastMap.from) && !moved(to, lastMap.to)) return;
   lastMap = { from, to, style: mapStyle };
-  renderMap($("map"), from, to, mapStyle);
+  renderMap($("map"), from, to, mapStyle, mapOverlay);
 }
 
 for (const btn of document.querySelectorAll(".seg button")) {
@@ -234,6 +237,13 @@ $("themeBtn").onclick = () => {
   applyTheme(next);
 };
 applyTheme(document.documentElement.dataset.theme || "light");
+
+// ---- Nearby ACMA sites ----
+function setTo(lat, lon) {
+  $("toInput").value = `${lat}, ${lon}`;
+  $("toInput").dispatchEvent(new Event("input"));
+}
+initNearby({ getFrom: currentFrom, setTo, getMapStyle: () => mapStyle });
 
 // ---- Start ----
 refreshSites();
