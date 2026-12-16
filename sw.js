@@ -1,6 +1,6 @@
 // Keeps a copy of the page on the device so it works without signal.
 // Change CACHE whenever any file below changes, so devices pick up the update.
-const CACHE = "ab-v4";
+const CACHE = "ab-v5";
 const FILES = [
   "./",
   "index.html",
@@ -23,7 +23,13 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" fetches fresh files, not the browser's own (up to 10-minute-old) copies,
+  // so a new version never stores old files.
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (e) => {

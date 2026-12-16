@@ -250,6 +250,26 @@ refreshSites();
 startGps();
 update();
 
+// ---- Offline copy and updates ----
+// When a new version has downloaded, switch to it straight away, unless
+// you're part-way through typing or picking: then offer a button instead.
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  const hadCopy = !!navigator.serviceWorker.controller;   // false on the very first visit
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadCopy || reloading) return;
+    const busy = document.activeElement?.matches("input, select, textarea") ||
+      document.body.classList.contains("picking") ||
+      (manualFrom && $("fromInput").value.trim());
+    if (busy) { $("updateBar").hidden = false; return; }
+    reloading = true;
+    location.reload();
+  });
+  $("updateBtn").onclick = () => { reloading = true; location.reload(); };
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    // A Home Screen app is often brought back rather than reopened: check then too.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") reg.update().catch(() => {});
+    });
+  }).catch(() => {});
 }

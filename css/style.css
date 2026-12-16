@@ -331,4 +331,10 @@ input.search { font-size: 17px; min-height: 44px; margin-top: 8px; }
 .al-omni { color: var(--muted); font-weight: 700; font-style: italic; }
 .al-more { justify-content: center !important; }
 
+.update-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+}
+.update-bar button { width: 100%; max-width: 532px; min-height: 52px; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+
 footer { color: var(--muted); font-size: 12px; text-align: center; padding: 6px 0 24px; }

@@ -11,10 +11,10 @@ A phone web page (iPhone/iPad, offline-capable) giving distance, true and magnet
 - **No libraries and no build step.** Plain HTML/CSS/JS modules. The map is our own code over OpenStreetMap and Esri tiles.
 - **Privacy:** nothing the user enters leaves the device. Tests and examples use made-up coordinates and site names.
 - **Calculations are tested:** `geodesic.js` (Vincenty, WGS84) and `wmm.js` (WMM2025). Don't change them unless the task is about them.
-- **Offline:** after any page change, bump `CACHE` in `sw.js` and list any new file there.
+- **Offline:** after any page change, bump `CACHE` in `sw.js` and list any new file there. The page switches to a new version by itself (or shows a "New version ready" button if you're typing); `sw.js` installs with `cache: "reload"` so it never stores GitHub Pages' cached old files.
 - **Look:** Teal light theme and dark "instrument" theme, switched by the ☾/☀ button. Colours are CSS variables at the top of `css/style.css`.
 - **Git:** commits use GitHub's no-reply email (local git config). Ask before committing and before publishing (pushing to `main` publishes).
-- **ACMA site data (Victoria):** `data/vic-cellular.json` and `data/vic-lmr-400.json` are made by `scripts/build-acma-vic.py` (Python standard library only) from ACMA's bulk register `https://cdn.acma.gov.au/rrl/spectra_rrl.zip`. The GitHub Action `.github/workflows/update-acma-data.yml` rebuilds them on the 2nd of each month (or by hand) and commits only real changes. Don't hand-edit the JSON.
+- **ACMA site data (Victoria):** `data/vic-cellular.json` and `data/vic-lmr-400.json` are made by `scripts/build-acma-vic.py` (Python standard library only) from ACMA's bulk register `https://cdn.acma.gov.au/rrl/spectra_rrl.zip`. The GitHub Action `.github/workflows/update-acma-data.yml` rebuilds them every Monday (or by hand) and commits only real changes. Don't hand-edit the JSON.
   - The register is under ACMA's own licence, **not CC BY**. Keep the credit "Based on Australian Communications and Media Authority information" in the footer, and never publish names of licensees who are people (client type 7): the script writes "Private licensee".
   - ACMA frequencies are in Hz. Real towers are often named "X km NNW of Town", so don't filter on "km of".
   - Left out on purpose: expired licences, ambulatory (portable) and amateur licences.
@@ -25,4 +25,4 @@ A phone web page (iPhone/iPad, offline-capable) giving distance, true and magnet
 - Checks: `python -m http.server 8765` in this folder, then open `http://127.0.0.1:8765/tests/` (all must pass). On this PC that server sometimes cuts off the large `data/` files; if the Nearby list sticks on "Loading", test with a server that sends whole files instead.
 - Rebuild the site data locally: `python scripts/build-acma-vic.py` (downloads ~70 MB), or `--zip FILE` for a copy already downloaded.
 - GitHub: `C:\Program Files\GitHub CLI\gh.exe` (signed in as pdonaldwnb).
-- The built-in browser pane can't store offline copies. Test offline use in headless Edge.
+- The built-in browser pane can't store offline copies. Test offline use in headless Edge (Node isn't installed: drive Edge over its DevTools port from Python). Check the page still opens and Nearby lists load with the server off, and that a new `CACHE` version is picked up.

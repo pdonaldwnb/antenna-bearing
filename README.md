@@ -14,6 +14,7 @@ It runs on iPhone and iPad and works with no signal once it has been opened once
 
 1. Open the page's address in Safari.
 2. Tap **Share › Add to Home Screen**. It then opens like an app.
+   When the page has been changed, it updates itself the next time you open it with signal. If you're part-way through typing, a **New version ready** button appears instead: tap it when you're ready.
 3. Allow location when asked. Wait for **✓ settled** next to your position.
 4. Set the far end, either way:
    - **Pick on map:** drag and zoom the satellite map (pinch, double-tap, or the + and − buttons) until the crosshair is on the far end, then tap **Use this spot**. This needs signal.
@@ -34,7 +35,7 @@ It runs on iPhone and iPad and works with no signal once it has been opened once
 - Magnetic declination comes from NOAA's World Magnetic Model 2025 (`js/wmm2025.js`). It matches all 100 of NOAA's test points.
 - Magnetic bearing = true bearing − declination (east positive).
 - `sw.js` keeps a copy of the page on the device for offline use. The site lists are kept too, once used.
-- The site lists (`data/vic-cellular.json`, `data/vic-lmr-400.json`) are made from ACMA's Register of Radiocommunications Licences by `scripts/build-acma-vic.py`. A GitHub Action (`.github/workflows/update-acma-data.yml`) rebuilds them on the 2nd of each month, or when run by hand from the repository's **Actions** tab. Only granted licences at real Victorian sites are kept; portable (ambulatory) and amateur licences are left out. Names of licensees who are private people are shown as "Private licensee", as ACMA's licence requires. Tower and licence data: Based on Australian Communications and Media Authority information.
+- The site lists (`data/vic-cellular.json`, `data/vic-lmr-400.json`) are made from ACMA's Register of Radiocommunications Licences by `scripts/build-acma-vic.py`. A GitHub Action (`.github/workflows/update-acma-data.yml`) rebuilds them every Monday, or when run by hand from the repository's **Actions** tab. Only granted licences at real Victorian sites are kept; portable (ambulatory) and amateur licences are left out. Names of licensees who are private people are shown as "Private licensee", as ACMA's licence requires. Tower and licence data: Based on Australian Communications and Media Authority information.
 
 ## Updating
 

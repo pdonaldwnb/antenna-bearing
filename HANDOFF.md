@@ -9,12 +9,13 @@ A phone web page for lining up antennas: distance, plus true and magnetic bearin
 - Accuracy warning, back bearing using the far end's own declination, same-point handling.
 - Map with the straight path, Satellite/Street, Open in Google Maps. Works offline (service worker), except the map.
 - Teal daylight and dark "instrument" themes with a ☾/☀ switch, and a compass dial.
-- **ACMA sites in Victoria (17 Dec 2026):** Nearby list of mobile towers (Telstra/Optus/Vodafone) and 400–520 MHz sites, searchable by name, licensee, carrier or MHz. A "Full screen" slider moves the list between the To card and a full-screen view with a site map. A Site antennas card shows whether each antenna faces you. Site pins on the results map with Set as To. ACMA credit in the footer. Data rebuilt monthly by a GitHub Action (first scheduled run 2 Jan 2027; a manual run on 17 Dec worked).
+- **ACMA sites in Victoria (17 Dec 2026):** Nearby list of mobile towers (Telstra/Optus/Vodafone) and 400–520 MHz sites, searchable by name, licensee, carrier or MHz. A "Full screen" slider moves the list between the To card and a full-screen view with a site map. A Site antennas card shows whether each antenna faces you. Site pins on the results map with Set as To. ACMA credit in the footer. Data rebuilt weekly (Mondays) by a GitHub Action; a manual run on 17 Dec worked.
+- **Updates and offline (17 Dec 2026):** the page switches to a new version by itself when one has downloaded, or shows a "New version ready" button if you're typing. It also checks for updates when brought back from the background. Offline copy installs fresh files (`cache: "reload"`). Tested in headless Edge: offline page, bearings and both Nearby lists work with the server off; new versions are picked up.
 - Published on GitHub Pages: https://pdonaldwnb.github.io/antenna-bearing/ (repo github.com/pdonaldwnb/antenna-bearing). 47 browser checks pass. Tested by the user on their iPhone.
 
 ## Files/State
 - Folder `C:\Projects\Claude Code Projects\Antenna Bearing`, its own git repo, on `main`, pushed.
-- Code: `index.html`, `css/style.css`, `js/` (`app.js` wiring, `geodesic.js`, `wmm.js` + `wmm2025.js`, `parse.js`, `calc.js`, `format.js`, `sites.js`, `map.js`, `picker.js`, `acma.js`, `acma-ui.js`), `sw.js` (offline copy, cache `ab-v4`).
+- Code: `index.html`, `css/style.css`, `js/` (`app.js` wiring, `geodesic.js`, `wmm.js` + `wmm2025.js`, `parse.js`, `calc.js`, `format.js`, `sites.js`, `map.js`, `picker.js`, `acma.js`, `acma-ui.js`), `sw.js` (offline copy, cache `ab-v5`).
 - ACMA data: `data/*.json`, built by `scripts/build-acma-vic.py`, updated by `.github/workflows/update-acma-data.yml`.
 - Checks: serve the folder and open `/tests/`.
 - Design and plan: `docs/superpowers/`. Mockups in `.mockups/` (not in git), including `acma-sites.html`.
@@ -25,10 +26,8 @@ A phone web page for lining up antennas: distance, plus true and magnetic bearin
 - Nothing the user enters leaves the device. Made-up coordinates and names in tests and examples.
 - ACMA data is under ACMA's own licence: keep the footer credit and keep private people's names out ("Private licensee").
 - Commits use GitHub's no-reply email. Ask before committing and before publishing.
-- After any page change, bump `CACHE` in `sw.js`. On the iPhone shortcut, a new version shows after opening it with signal, then fully closing and reopening it. Deleting the shortcut also deletes its saved sites.
+- After any page change, bump `CACHE` in `sw.js`. On the iPhone shortcut, a new version now shows on the next open with signal (before ab-v5 it needed a full close and reopen). Deleting the shortcut also deletes its saved sites.
 
 ## Possible Next Steps (none requested)
-- Confirm offline use (flight mode) with the site lists.
-- Page reloads itself when an update arrives (offered, not done).
-- Weekly instead of monthly data checks; amateur repeaters (left out on purpose).
+- Amateur repeaters (left out on purpose).
 - **Before 2030:** replace `js/wmm2025.js` and its test values with NOAA's next magnetic model.
