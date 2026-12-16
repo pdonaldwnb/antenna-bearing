@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Antenna Bearing tests</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 1rem; }
+  .pass { color: #1a7f37; }
+  .fail { color: #c62828; font-weight: bold; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script type="module">
+  import { run } from "./harness.js";
+  const files = ["geodesic", "wmm", "parse", "calc", "sites"];
+  const out = document.getElementById("out");
+  for (const f of files) {
+    try {
+      await import(`./${f}.test.js`);
+    } catch (e) {
+      out.insertAdjacentHTML("beforeend", `<div class="fail">FAIL loading ${f}.test.js: ${e.message}</div>`);
+    }
+  }
+  await run(out);
+</script>
+</body>
+</html>

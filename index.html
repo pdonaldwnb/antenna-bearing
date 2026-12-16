@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bearing">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+<title>Antenna Bearing</title>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="row-head">
+      <h2>From</h2>
+      <button type="button" id="fromToggle" class="link">Type instead</button>
+    </div>
+    <div id="fromGps">
+      <div id="gpsStatus" class="status">Finding your location…</div>
+      <div id="gpsCoords" class="coords"></div>
+    </div>
+    <div id="fromManual" hidden>
+      <input id="fromInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="-27.4698, 153.0251" aria-label="Your coordinates">
+      <div id="fromError" class="error"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row-head">
+      <h2>To</h2>
+      <button type="button" id="pasteBtn" class="link">Paste</button>
+    </div>
+    <input id="toInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="Coordinates or Google Maps link" aria-label="Far end coordinates">
+    <div id="toError" class="error"></div>
+    <div class="sites">
+      <select id="siteSelect" aria-label="Saved sites"><option value="">Saved sites…</option></select>
+      <button type="button" id="saveSiteBtn">Save</button>
+      <button type="button" id="deleteSiteBtn" hidden>Delete</button>
+    </div>
+  </section>
+
+  <section class="card results" id="results" hidden>
+    <div id="warnings"></div>
+    <div class="result-grid" id="resultGrid">
+      <div class="label">Distance</div><div class="value" id="rDistance"></div>
+      <div class="label">True bearing</div><div class="value big" id="rTrue"></div>
+      <div class="label">Magnetic bearing</div><div class="value big" id="rMag"></div>
+      <div class="label">Declination</div><div class="value" id="rDecl"></div>
+      <div class="label">Bearing accuracy</div><div class="value" id="rUnc"></div>
+    </div>
+    <h3>Back bearing (from far end)</h3>
+    <div class="result-grid" id="backGrid">
+      <div class="label">True</div><div class="value" id="rBackTrue"></div>
+      <div class="label">Magnetic</div><div class="value" id="rBackMag"></div>
+      <div class="label">Declination there</div><div class="value" id="rBackDecl"></div>
+    </div>
+  </section>
+
+  <section class="card" id="mapCard" hidden>
+    <div class="map-tools">
+      <div class="seg" role="group" aria-label="Map style">
+        <button type="button" data-style="satellite" class="on">Satellite</button>
+        <button type="button" data-style="street">Street</button>
+      </div>
+      <a id="gmapsLink" class="button" target="_blank" rel="noopener">Open in Google Maps</a>
+    </div>
+    <div id="map" class="map"></div>
+  </section>
+
+  <footer>
+    Bearings on the WGS84 ellipsoid. Magnetic from WMM2025 (valid to 2030).<br>
+    Nothing you enter leaves this device.
+  </footer>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

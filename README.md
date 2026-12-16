@@ -1,0 +1,38 @@
+# Antenna Bearing
+
+A web page for lining up antennas. It takes your position from the phone's GPS (or typed in), and the far end's coordinates pasted from Google Maps. It shows:
+
+- the distance
+- the true and magnetic bearing to point along
+- the back bearing from the far end (true and magnetic, using the magnetic correction at that end)
+- how far out the bearing could be, given the GPS accuracy, with a warning above ±1°
+- a map with both points and the straight path between them, plus an "Open in Google Maps" button
+
+It runs on iPhone and iPad and works with no signal once it has been opened once. Only the map needs signal. Nothing you enter leaves the device.
+
+## Using it
+
+1. Open the page's address in Safari.
+2. Tap **Share › Add to Home Screen**. It then opens like an app.
+3. Allow location when asked. Wait for **✓ settled** next to your position.
+4. In Google Maps, press and hold the far-end spot and copy the coordinates (for example `-27.4698, 153.0251`). Tap **Paste** on the page. A whole Google Maps link works too.
+5. Read off the magnetic bearing and set it on your compass.
+
+- **Type instead:** enter your own position by hand when GPS is poor. A Wi-Fi-only iPad has no GPS.
+- **Saved sites:** keep far-end sites by name on this device.
+
+## How it works
+
+- Distance and bearings are calculated on the WGS84 ellipsoid (Vincenty's method). They match Geoscience Australia's Flinders Peak–Buninyong example to 1 mm.
+- Magnetic declination comes from NOAA's World Magnetic Model 2025 (`js/wmm2025.js`). It matches all 100 of NOAA's test points.
+- Magnetic bearing = true bearing − declination (east positive).
+- `sw.js` keeps a copy of the page on the device for offline use.
+
+## Updating
+
+- **Any change to the page:** change `CACHE` in `sw.js` (for example `ab-v2`), so phones pick up the new version.
+- **Before 2030:** the magnetic model expires at the start of 2030, and from then on the page shows a warning. Replace `js/wmm2025.js` with the next model from NOAA (https://www.ncei.noaa.gov/products/world-magnetic-model), and update the test values.
+
+## Checks
+
+Serve the folder (`python -m http.server 8765`) and open `http://127.0.0.1:8765/tests/` in a browser. All checks should pass.
