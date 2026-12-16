@@ -211,7 +211,8 @@ def lmr_json(sites, lmr, built):
         s = dict(sites[sid])
         # [licensee index, MHz, "T"/"R", azimuth or null, kind index]
         s["x"] = sorted(([ni[e[0]], e[1], e[2], e[3], ki[e[4]]] for e in entries),
-                        key=lambda x: (names[x[0]], x[1], x[2]))
+                        # Sort on every field, so the order never changes between runs.
+                        key=lambda x: (names[x[0]], x[1], x[2], -1 if x[3] is None else x[3], x[4]))
         out.append(s)
     out.sort(key=lambda s: s["id"])
     return {
