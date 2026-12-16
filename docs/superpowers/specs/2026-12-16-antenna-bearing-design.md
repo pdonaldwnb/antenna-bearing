@@ -56,5 +56,8 @@ A web page for lining up antennas on site. The user stands at the antenna, gets 
 ## Look (Claude's calls, the user to adjust after trying it)
 High contrast for sunlight (dark text on light), bearings as the largest text, large tap targets, a dark version that follows the device's dark mode, and colour only for status (amber for poor GPS, green for a settled fix).
 
+## Look update (user's choice, from mockups)
+Light "Teal" look (teal-to-blue gradient panel for the bearing, soft cards) and dark "instrument" look (dark navy, amber bearing), switched by a round ☾/☀ button. The choice is remembered, and the default follows the phone's setting. A compass dial with a needle along the magnetic bearing sits in the main panel, with the magnetic bearing as the big number.
+
 ## Left to the builder
 Exact layout, how offline caching is done, and test cases (checked against published geodesic and NOAA declination values).

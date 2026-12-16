@@ -7,8 +7,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bearing">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="themeColor" content="#e8f7f5">
+<script>
+  // Pick light or dark before the page draws: the saved choice, else the phone's setting.
+  (function () {
+    var t = localStorage.getItem("antennaBearing.theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="css/style.css">
@@ -16,6 +23,11 @@
 </head>
 <body>
 <main>
+  <header class="topbar">
+    <h1>Bearing</h1>
+    <button type="button" id="themeBtn" class="theme-btn" aria-label="Switch to dark">☾</button>
+  </header>
+
   <section class="card">
     <div class="row-head">
       <h2>From</h2>
@@ -50,20 +62,29 @@
     </div>
   </section>
 
-  <section class="card results" id="results" hidden>
+  <section class="results" id="results" hidden>
     <div id="warnings"></div>
-    <div class="result-grid" id="resultGrid">
-      <div class="label">Distance</div><div class="value" id="rDistance"></div>
-      <div class="label">True bearing</div><div class="value big" id="rTrue"></div>
-      <div class="label">Magnetic bearing</div><div class="value big" id="rMag"></div>
-      <div class="label">Declination</div><div class="value" id="rDecl"></div>
-      <div class="label">Bearing accuracy</div><div class="value" id="rUnc"></div>
-    </div>
-    <h3>Back bearing (from far end)</h3>
-    <div class="result-grid" id="backGrid">
-      <div class="label">True</div><div class="value" id="rBackTrue"></div>
-      <div class="label">Magnetic</div><div class="value" id="rBackMag"></div>
-      <div class="label">Declination there</div><div class="value" id="rBackDecl"></div>
+    <div id="resultBody">
+      <div class="card hero">
+        <svg class="dial" viewBox="-80 -80 160 160" aria-hidden="true">
+          <circle r="66" class="ring"/>
+          <g class="ticks"><line y1="-66" y2="-56"/><line x1="66" x2="56"/><line y1="66" y2="56"/><line x1="-66" x2="-56"/></g>
+          <g class="compass-letters" text-anchor="middle">
+            <text y="-44">N</text><text x="47" y="4">E</text><text y="51">S</text><text x="-47" y="4">W</text>
+          </g>
+          <g id="needle" class="needle"><line y2="-62"/><circle cy="-62" r="5"/></g>
+          <circle r="4" class="hub"/>
+        </svg>
+        <div class="label">Magnetic bearing</div>
+        <div class="big" id="rMag"></div>
+        <div class="cap">True <span id="rTrue"></span> · Declination <span id="rDecl"></span></div>
+        <div class="chips"><span id="rDistance"></span><span id="rUnc" title="How far out the bearing could be"></span></div>
+      </div>
+      <div class="two">
+        <div class="card"><div class="label">Back · magnetic</div><div class="value" id="rBackMag"></div></div>
+        <div class="card"><div class="label">Back · true</div><div class="value" id="rBackTrue"></div></div>
+      </div>
+      <div class="back-note">Back bearing is from the far end to you. Declination there <span id="rBackDecl"></span></div>
     </div>
   </section>
 

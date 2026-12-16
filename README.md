@@ -20,6 +20,8 @@ It runs on iPhone and iPad and works with no signal once it has been opened once
    - **Type or paste:** copy the coordinates from Google Maps (press and hold the spot, for example `-27.4698, 153.0251`) and tap **Paste**. A full Google Maps link works too, but the short `maps.app.goo.gl` share links don't, because they don't contain the coordinates.
 5. Read off the magnetic bearing and set it on your compass.
 
+- **Light / dark:** the round ☾ / ☀ button at the top switches between the light (teal) look for daytime and the dark look for dawn, dusk and night. The page remembers your choice. On first use it follows the phone's own setting.
+- **Compass dial:** the needle points along the magnetic bearing, and the big number under it is what you set on your compass.
 - **Type instead:** enter your own position by hand when GPS is poor. A Wi-Fi-only iPad has no GPS.
 - **Saved sites:** keep far-end sites by name on this device.
 

@@ -168,13 +168,11 @@ function update() {
   if (r.samePoint) {
     warnings.push("The two points are the same (under 1 m apart), so there is no bearing.");
     showWarnings(warnings);
-    $("resultGrid").hidden = $("backGrid").hidden = true;
-    $("results").querySelector("h3").hidden = true;
+    $("resultBody").hidden = true;
     $("mapCard").hidden = true;
     return;
   }
-  $("resultGrid").hidden = $("backGrid").hidden = false;
-  $("results").querySelector("h3").hidden = false;
+  $("resultBody").hidden = false;
 
   if (from.accuracy != null && r.uncertaintyDeg > 1) {
     warnings.push(`GPS accuracy (±${Math.round(from.accuracy)} m) is large for this ${fmtDistance(r.distance)} link: ` +
@@ -186,7 +184,8 @@ function update() {
   $("rTrue").textContent = fmtBearing(r.trueBearing);
   $("rMag").textContent = fmtBearing(r.magBearing);
   $("rDecl").textContent = fmtDecl(r.declFrom);
-  $("rUnc").textContent = from.accuracy != null ? fmtUncertainty(r.uncertaintyDeg) : "—";
+  $("rUnc").textContent = from.accuracy != null ? fmtUncertainty(r.uncertaintyDeg) : "";
+  $("needle").style.transform = `rotate(${r.magBearing}deg)`;
   $("rBackTrue").textContent = fmtBearing(r.backTrue);
   $("rBackMag").textContent = fmtBearing(r.backMag);
   $("rBackDecl").textContent = fmtDecl(r.declTo);
@@ -219,6 +218,22 @@ for (const btn of document.querySelectorAll(".seg button")) {
 }
 
 window.addEventListener("online", () => lastMap && drawMap(lastMap.from, lastMap.to, true));
+
+// ---- Light / dark switch ----
+const THEME_KEY = "antennaBearing.theme";
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const btn = $("themeBtn");
+  btn.textContent = theme === "dark" ? "☀" : "☾";
+  btn.setAttribute("aria-label", theme === "dark" ? "Switch to light" : "Switch to dark");
+  $("themeColor").setAttribute("content", theme === "dark" ? "#0a0e14" : "#e8f7f5");
+}
+$("themeBtn").onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
+};
+applyTheme(document.documentElement.dataset.theme || "light");
 
 // ---- Start ----
 refreshSites();
