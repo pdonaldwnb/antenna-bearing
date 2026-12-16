@@ -6,6 +6,7 @@ import { inverse } from "./geodesic.js";
 import { fmtBearing, fmtDistance, fmtDecl, fmtUncertainty } from "./format.js";
 import { listSites, saveSite, deleteSite } from "./sites.js";
 import { renderMap } from "./map.js";
+import { openPicker } from "./picker.js";
 
 const $ = (id) => document.getElementById(id);
 const SETTLED_ACCURACY_M = 10;
@@ -86,6 +87,19 @@ $("pasteBtn").onclick = async () => {
     $("toInput").focus();
     $("toError").textContent = "Couldn't paste automatically. Press and hold in the box, then tap Paste.";
   }
+};
+
+$("pickBtn").onclick = async () => {
+  const to = parseCoords($("toInput").value);
+  const from = currentFrom();
+  const spot = await openPicker({
+    start: to.error ? null : to,
+    you: from ? { lat: from.lat, lon: from.lon } : null,
+    style: mapStyle,
+  });
+  if (!spot) return;
+  $("toInput").value = `${spot.lat.toFixed(6)}, ${spot.lon.toFixed(6)}`;
+  $("toInput").dispatchEvent(new Event("input"));
 };
 
 // ---- Saved sites ----

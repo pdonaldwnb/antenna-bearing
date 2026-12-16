@@ -15,7 +15,9 @@ It runs on iPhone and iPad and works with no signal once it has been opened once
 1. Open the page's address in Safari.
 2. Tap **Share › Add to Home Screen**. It then opens like an app.
 3. Allow location when asked. Wait for **✓ settled** next to your position.
-4. In Google Maps, press and hold the far-end spot and copy the coordinates (for example `-27.4698, 153.0251`). Tap **Paste** on the page. A whole Google Maps link works too.
+4. Set the far end, either way:
+   - **Pick on map:** drag and zoom the satellite map (pinch, double-tap, or the + and − buttons) until the crosshair is on the far end, then tap **Use this spot**. This needs signal.
+   - **Type or paste:** copy the coordinates from Google Maps (press and hold the spot, for example `-27.4698, 153.0251`) and tap **Paste**. A full Google Maps link works too, but the short `maps.app.goo.gl` share links don't, because they don't contain the coordinates.
 5. Read off the magnetic bearing and set it on your compass.
 
 - **Type instead:** enter your own position by hand when GPS is poor. A Wi-Fi-only iPad has no GPS.

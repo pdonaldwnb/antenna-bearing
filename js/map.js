@@ -1,11 +1,11 @@
 // A simple map: both points and the straight line between them, drawn over
 // map tiles fetched live (so it needs signal). No third-party library.
 
-const TILE = 256;
-const MAX_ZOOM = 19;
+export const TILE = 256;
+export const MAX_ZOOM = 19;
 const MARGIN = 48;
 
-const SOURCES = {
+export const SOURCES = {
   street: {
     url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
     attrib: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
@@ -16,13 +16,57 @@ const SOURCES = {
   },
 };
 
-function project(lat, lon, z) {
+/** Latitude/longitude to world pixel position at zoom z (Web Mercator). */
+export function project(lat, lon, z) {
   const scale = TILE * 2 ** z;
   const s = Math.sin((Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180);
   return {
     x: ((lon + 180) / 360) * scale,
     y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale,
   };
+}
+
+/** World pixel position at zoom z back to latitude/longitude. */
+export function unproject(x, y, z) {
+  const scale = TILE * 2 ** z;
+  const lon = (x / scale) * 360 - 180;
+  const n = Math.PI * (1 - (2 * y) / scale);
+  const lat = (Math.atan(Math.sinh(n)) * 180) / Math.PI;
+  return { lat, lon: ((((lon + 180) % 360) + 360) % 360) - 180 };
+}
+
+/**
+ * Lay map tiles into `layer` so that world pixel (left, top) is at its top-left
+ * corner. Calls onFail() once if most tiles can't load (no signal).
+ */
+export function drawTiles(layer, style, zoom, left, top, w, h, onFail) {
+  const src = SOURCES[style];
+  const n = 2 ** zoom;
+  let total = 0, failed = 0, told = false;
+  const fail = () => { if (!told) { told = true; onFail(); } };
+  for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + h) / TILE); ty++) {
+    if (ty < 0 || ty >= n) continue;
+    for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + w) / TILE); tx++) {
+      const img = document.createElement("img");
+      img.className = "tile";
+      img.alt = "";
+      img.draggable = false;
+      img.style.left = `${tx * TILE - left}px`;
+      img.style.top = `${ty * TILE - top}px`;
+      img.onerror = () => { img.remove(); if (++failed * 2 >= total) fail(); };
+      img.src = src.url(zoom, ((tx % n) + n) % n, ty);
+      layer.appendChild(img);
+      total++;
+    }
+  }
+  if (!navigator.onLine) fail();
+}
+
+export function offlineNotice(text) {
+  const o = document.createElement("div");
+  o.className = "offline";
+  o.textContent = text;
+  return o;
 }
 
 function fitZoom(from, to, w, h) {
@@ -59,34 +103,10 @@ function draw() {
   const a = project(from.lat, from.lon, zoom), b = project(to.lat, to.lon, zoom);
   const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
   const left = cx - w / 2, top = cy - h / 2;
-  const n = 2 ** zoom;
 
   container.replaceChildren();
-  let total = 0, failed = 0, offlineShown = false;
-  const showOffline = () => {
-    if (offlineShown) return;
-    offlineShown = true;
-    const o = document.createElement("div");
-    o.className = "offline";
-    o.textContent = "Map needs signal. The bearings above still work.";
-    container.appendChild(o);
-  };
-
-  for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + h) / TILE); ty++) {
-    if (ty < 0 || ty >= n) continue;
-    for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + w) / TILE); tx++) {
-      const img = document.createElement("img");
-      img.className = "tile";
-      img.alt = "";
-      img.style.left = `${tx * TILE - left}px`;
-      img.style.top = `${ty * TILE - top}px`;
-      img.onerror = () => { img.remove(); if (++failed * 2 >= total) showOffline(); };
-      img.src = src.url(zoom, ((tx % n) + n) % n, ty);
-      container.appendChild(img);
-      total++;
-    }
-  }
-  if (!navigator.onLine) showOffline();
+  drawTiles(container, style, zoom, left, top, w, h,
+    () => container.appendChild(offlineNotice("Map needs signal. The bearings above still work.")));
 
   const ax = a.x - left, ay = a.y - top, bx = b.x - left, by = b.y - top;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
