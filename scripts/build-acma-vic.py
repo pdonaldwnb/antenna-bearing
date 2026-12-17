@@ -123,6 +123,27 @@ def beamwidth(text):
     return round(b) if b and 0 < b < 360 else None
 
 
+def height(text):
+    """Antenna height above ground in whole metres, or None if not given (ACMA often uses 0)."""
+    h = number(text)
+    return max(1, round(h)) if h and 0 < h < 1000 else None
+
+
+def tidy(x):
+    """778.0 -> 778, so the file stays small."""
+    return int(x) if isinstance(x, float) and x.is_integer() else x
+
+
+def model_name(row):
+    """ "Make Model" of an antenna, or "" if unknown."""
+    if not row:
+        return ""
+    make, model = " ".join(row["MANUFACTURER"].split()), " ".join(row["MODEL"].split())
+    if make.upper() in ("NOTIONAL", "UNKNOWN", ""):
+        make = ""
+    return f"{make} {model}".strip()
+
+
 def azimuth(text):
     a = number(text)
     if a is None:
@@ -165,10 +186,14 @@ def build(zf):
         name = " ".join((r["LICENCEE"] or "").split())
         clients[r["CLIENT_NO"]] = PRIVATE if r["CLIENT_TYPE_ID"] == PERSON_CLIENT_TYPE else (name or "Unknown")
 
-    widths = {r["ANTENNA_ID"]: beamwidth(r["H_BEAMWIDTH"]) for r in read_csv(zf, "antenna.csv")}
+    antennas = {r["ANTENNA_ID"]: r for r in read_csv(zf, "antenna.csv")}
+    widths = {k: beamwidth(r["H_BEAMWIDTH"]) for k, r in antennas.items()}
+    models = {k: model_name(r) for k, r in antennas.items()}
 
-    cell = {}   # site id -> {"c": set, "b": set, "s": {code: {az: Counter of beam widths}}}
-    lmr = {}    # site id -> set of (licensee, MHz, T/R, az, kind, beam width)
+    # site id -> {"c": set, "b": set, "s": {code: {az: Counter of beam widths}},
+    #             "h": {code: {az: Counter of heights}}, "d": {code: {az or None: set of band details}}}
+    cell = {}
+    lmr = {}    # site id -> set of (licensee, MHz, T/R, az, kind, beam width, height, antenna model)
     for r in read_csv(zf, "device_details.csv"):
         site = sites.get(r["SITE_ID"])
         lic = licences.get(r["LICENCE_NO"])
@@ -182,15 +207,22 @@ def build(zf):
         if lic_type in CELL_LICENCE_TYPES and r["DEVICE_TYPE"] == "T":
             band, code = cell_band(mhz), carrier_code(licensee)
             if band and code:
-                c = cell.setdefault(r["SITE_ID"], {"c": set(), "b": set(), "s": {}})
+                c = cell.setdefault(r["SITE_ID"], {"c": set(), "b": set(), "s": {}, "h": {}, "d": {}})
                 c["c"].add(code)
                 c["b"].add(band)
                 az = azimuth(r["AZIMUTH"])
+                h = height(r["HEIGHT"])
                 if az is not None:
                     bw = widths.get(r["ANTENNA_ID"])
                     counts = c["s"].setdefault(code, {}).setdefault(az, Counter())
                     if bw:
                         counts[bw] += 1
+                    hc = c["h"].setdefault(code, {}).setdefault(az, Counter())
+                    if h:
+                        hc[h] += 1
+                # One line per band: (MHz, channel width MHz, height m, antenna model)
+                band_line = (tidy(round(mhz, 3)), tidy(round((number(r["BANDWIDTH"]) or 0) / 1e6, 2)), h, models.get(r["ANTENNA_ID"], ""))
+                c["d"].setdefault(code, {}).setdefault(band_line, set()).add(az)
                 continue
 
         if LMR_MIN_MHZ <= mhz <= LMR_MAX_MHZ:
@@ -199,7 +231,8 @@ def build(zf):
                 tr = r["DEVICE_TYPE"] if r["DEVICE_TYPE"] in ("T", "R") else ""
                 az = azimuth(r["AZIMUTH"])
                 lmr.setdefault(r["SITE_ID"], set()).add(
-                    (licensee, round(mhz, 5), tr, az, kind, widths.get(r["ANTENNA_ID"]) if az is not None else None))
+                    (licensee, round(mhz, 5), tr, az, kind, widths.get(r["ANTENNA_ID"]) if az is not None else None,
+                     height(r["HEIGHT"]), models.get(r["ANTENNA_ID"], "")))
 
     return sites, dropped, cell, lmr
 
@@ -224,6 +257,10 @@ def cellular_json(sites, cell, built):
         w = {k: [typical(v[az]) for az in sorted(v)] for k, v in carriers}
         if any(x is not None for ws in w.values() for x in ws):
             s["w"] = w
+        # Antenna height per azimuth, same order (most common; null if none listed).
+        hs = {k: [typical(c["h"].get(k, {}).get(az)) for az in sorted(v)] for k, v in carriers}
+        if any(x is not None for xs in hs.values() for x in xs):
+            s["h"] = hs
         out.append(s)
     out.sort(key=lambda s: s["id"])
     return {
@@ -233,24 +270,44 @@ def cellular_json(sites, cell, built):
     }
 
 
+def cellular_detail_json(cell, built):
+    """Band by band, for the Site antennas card.
+    {site id: {carrier: [[MHz, width MHz, height m or null, model index, azimuth, azimuth, ...]]}}
+    Each band is listed once with every direction it is aimed (none listed: no direction)."""
+    order = {code: i for i, (code, _) in enumerate(CARRIERS)}
+    models = sorted({d[3] for c in cell.values() for bands in c["d"].values() for d in bands})
+    mi = {m: i for i, m in enumerate(models)}
+    out = {}
+    for sid in sorted(cell, key=lambda x: int(x) if x.isdigit() else x):
+        out[sid] = {
+            code: sorted(([d[0], d[1], d[2], mi[d[3]], *sorted(a for a in azs if a is not None)] for d, azs in bands.items()),
+                         key=lambda x: (x[0], x[1], -1 if x[2] is None else x[2], x[3], x[4:]))
+            for code, bands in sorted(cell[sid]["d"].items(), key=lambda kv: order[kv[0]])
+        }
+    return {"v": 1, "built": built, "attribution": ATTRIBUTION, "source": RRL_URL, "models": models, "sites": out}
+
+
 def lmr_json(sites, lmr, built):
     names = sorted({e[0] for entries in lmr.values() for e in entries})
     kinds = sorted({e[4] for entries in lmr.values() for e in entries})
+    models = sorted({e[7] for entries in lmr.values() for e in entries})
     ni = {n: i for i, n in enumerate(names)}
     ki = {k: i for i, k in enumerate(kinds)}
+    mi = {m: i for i, m in enumerate(models)}
     out = []
     for sid, entries in lmr.items():
         s = dict(sites[sid])
-        # [licensee index, MHz, "T"/"R", azimuth or null, kind index, beam width or null]
-        s["x"] = sorted(([ni[e[0]], e[1], e[2], e[3], ki[e[4]], e[5]] for e in entries),
+        # [licensee index, MHz, "T"/"R", azimuth or null, kind index, beam width or null,
+        #  height m or null, antenna model index]
+        s["x"] = sorted(([ni[e[0]], e[1], e[2], e[3], ki[e[4]], e[5], e[6], mi[e[7]]] for e in entries),
                         # Sort on every field, so the order never changes between runs.
                         key=lambda x: (names[x[0]], x[1], x[2], -1 if x[3] is None else x[3], x[4],
-                                       -1 if x[5] is None else x[5]))
+                                       -1 if x[5] is None else x[5], -1 if x[6] is None else x[6], x[7]))
         out.append(s)
     out.sort(key=lambda s: s["id"])
     return {
         "v": 1, "built": built, "attribution": ATTRIBUTION, "source": RRL_URL,
-        "licensees": names, "kinds": kinds, "sites": out,
+        "licensees": names, "kinds": kinds, "models": models, "sites": out,
     }
 
 
@@ -303,9 +360,11 @@ def main():
 
     n1 = write(os.path.join(args.out, "vic-cellular.json"), cellular_json(sites, cell, built))
     n2 = write(os.path.join(args.out, "vic-lmr-400.json"), lmr_json(sites, lmr, built))
+    n3 = write(os.path.join(args.out, "vic-cellular-detail.json"), cellular_detail_json(cell, built))
     print(f"VIC sites kept {len(sites)}, dropped outside Victoria {dropped['bounds']}, area-wide {dropped['area']}")
     print(f"vic-cellular.json: {len(cell)} sites, {n1 // 1024} KB")
     print(f"vic-lmr-400.json: {len(lmr)} sites, {n2 // 1024} KB")
+    print(f"vic-cellular-detail.json: {len(cell)} sites, {n3 // 1024} KB")
 
 
 if __name__ == "__main__":

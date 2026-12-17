@@ -1,6 +1,6 @@
 name: Update ACMA site data
 
-# Rebuilds data/vic-cellular.json and data/vic-lmr-400.json from ACMA's
+# Rebuilds data/vic-cellular.json, vic-lmr-400.json and vic-cellular-detail.json from ACMA's
 # Register of Radiocommunications Licences, once a week or when run by hand.
 on:
   schedule:
@@ -30,7 +30,7 @@ jobs:
 
       - name: Commit if the data changed
         run: |
-          git add data/vic-cellular.json data/vic-lmr-400.json
+          git add data/vic-cellular.json data/vic-lmr-400.json data/vic-cellular-detail.json
           # The script leaves a file alone when only its build date would change.
           if git diff --cached --quiet; then
             echo "No change in the ACMA data."

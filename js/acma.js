@@ -9,6 +9,8 @@ export const LAYERS = {
   lmr: { file: "data/vic-lmr-400.json", label: "400–520 MHz" },
 };
 
+export const DETAIL_FILE = "data/vic-cellular-detail.json";   // mobile tower bands, loaded on first tap
+
 export const CARRIER_NAMES = { T: "Telstra", O: "Optus", V: "Vodafone (TPG)" };
 
 const cache = new Map();   // layer -> Promise<{built, sites}>
@@ -28,20 +30,50 @@ export function loadLayer(layer, fetchFn = fetch, retryMs = 1500) {
   return cache.get(layer);
 }
 
+let detail = null;   // Promise of the band file, once asked for
+
+/** Load the mobile tower band file once (one retry, like the site files). */
+export function loadDetail(fetchFn = fetch, retryMs = 1500) {
+  if (!detail) {
+    const get = () => fetchFn(DETAIL_FILE)
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+    detail = get().catch(() => new Promise((ok) => setTimeout(ok, retryMs)).then(get));
+    detail.catch(() => { detail = null; });
+  }
+  return detail;
+}
+
+/**
+ * The bands one mobile carrier has on one antenna direction at a site.
+ * az: the sector's direction, or null for antennas listed with no direction.
+ * @returns {{mhz, width, h, model}[]} lowest frequency first (width in MHz, h in metres or null)
+ */
+export function bandsFor(json, siteId, who, az) {
+  const rows = json?.sites?.[siteId]?.[who] || [];
+  return rows
+    .filter(([, , , , ...azs]) => (az == null ? azs.length === 0 : azs.includes(az)))
+    .map(([mhz, width, h, m]) => ({ mhz, width, h: h ?? null, model: json.models[m] || "" }));
+}
+
 /** Turn a data file into site records: {layer, id, lat, lon, name, ...}. */
 export function normalise(layer, json) {
   if (layer === "cell") {
     return json.sites.map((s) => ({
       layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n, prec: s.p ?? 10,
       carriers: s.c, bands: s.b,
-      // One entry per antenna direction: {who: "T", az, bw}  (bw: beam width in degrees, or null)
-      sectors: Object.entries(s.s || {}).flatMap(([who, azs]) => azs.map((az, i) => ({ who, az, bw: s.w?.[who]?.[i] ?? null }))),
+      // One entry per antenna direction: {who: "T", az, bw, h}
+      // (bw: beam width in degrees, h: antenna height above ground in metres; null if not listed)
+      sectors: Object.entries(s.s || {}).flatMap(([who, azs]) =>
+        azs.map((az, i) => ({ who, az, bw: s.w?.[who]?.[i] ?? null, h: s.h?.[who]?.[i] ?? null }))),
     }));
   }
   return json.sites.map((s) => ({
     layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n, prec: s.p ?? 10,   // prec: metres, 0 = unknown
-    // {who: "Licensee name", mhz, tr: "T"|"R"|"", az: number|null, kind, bw: beam width or null}
-    systems: s.x.map(([w, mhz, tr, az, k, bw]) => ({ who: json.licensees[w], mhz, tr, az, kind: json.kinds[k], bw: bw ?? null })),
+    // {who: "Licensee name", mhz, tr: "T"|"R"|"", az: number|null, kind, bw: beam width or null,
+    //  h: height above ground in metres or null, model: antenna make and model or ""}
+    systems: s.x.map(([w, mhz, tr, az, k, bw, h, m]) => ({
+      who: json.licensees[w], mhz, tr, az, kind: json.kinds[k], bw: bw ?? null, h: h ?? null, model: json.models?.[m] ?? "",
+    })),
   }));
 }
 

@@ -3,7 +3,7 @@
 // The site files load only when first needed. Nothing is sent anywhere.
 
 import {
-  LAYERS, CARRIER_NAMES, loadLayer, nearby, matches, alignment, alignmentText, fmtMHz, quickDistance,
+  LAYERS, CARRIER_NAMES, loadLayer, nearby, matches, alignment, alignmentText, fmtMHz, quickDistance, loadDetail, bandsFor
 } from "./acma.js";
 import { fmtDistance, fmtBearing } from "./format.js";
 import { MAX_ZOOM, SOURCES, project, drawTiles, offlineNotice, redrawMap } from "./map.js";
@@ -569,6 +569,67 @@ function popup(container, s, p, view) {
  * to: the far end now in use. r: computeLink() result, or null to hide.
  * at: where the site was before the far end was moved on the map (default: to).
  */
+/** "30 m up · 65° beam", or "" when neither is listed. hs: heights (null = not listed). */
+function heightBeam(hs, bw) {
+  const known = [...new Set(hs.filter((h) => h != null))].sort((a, b) => a - b);
+  const parts = [];
+  if (known.length === 1) parts.push(`${known[0]} m up`);
+  else if (known.length > 1) parts.push(`${known[0]}–${known[known.length - 1]} m up`);
+  if (bw) parts.push(`${bw}° beam`);
+  return parts.join(" · ");
+}
+
+/** Open or close a row's band list. Mobile tower bands come from a separate file, loaded on first use. */
+function toggleBands(li, row) {
+  const old = li.querySelector(".exp");
+  const chev = li.querySelector(".chev");
+  if (old) {
+    old.remove();
+    li.setAttribute("aria-expanded", "false");
+    chev.textContent = "▸";
+    return;
+  }
+  li.setAttribute("aria-expanded", "true");
+  chev.textContent = "▾";
+  const box = el("div", "exp");
+  li.appendChild(box);
+  if (row.lmr) {
+    if (row.lmr.models.length) box.appendChild(el("div", "", `Antenna: ${row.lmr.models.join("; ")}`));
+    if (row.lmr.bws.length) box.appendChild(el("div", "", `Beam width: ${row.lmr.bws.map((b) => `${b}°`).join(", ")}`));
+    return;
+  }
+  box.textContent = "Loading bands…";
+  loadDetail().then((json) => {
+    if (!box.isConnected) return;
+    const { id, who, az, h } = row.open;
+    const lines = [], models = new Set();
+    for (const w of who) {
+      // One line per band: ACMA often lists a band once per antenna, or at heights a metre apart.
+      const bands = new Map();
+      for (const b of bandsFor(json, id, w, az)) {
+        const k = `${b.mhz}|${b.width}`;
+        if (!bands.has(k)) bands.set(k, { ...b, hs: new Set() });
+        if (b.h != null) bands.get(k).hs.add(b.h);
+        if (b.model) models.add(b.model);
+      }
+      for (const b of bands.values()) {
+        const hs = [...b.hs].sort((x, y) => x - y);
+        const other = hs.length && !(hs.length === 1 && hs[0] === h)
+          ? ` · ${hs.length > 1 ? `${hs[0]}–${hs[hs.length - 1]}` : hs[0]} m up` : "";
+        const d = el("div");
+        if (who.length > 1) d.append(tag(w), " ");
+        d.append(el("b", "", fmtMHz(b.mhz)), ` · ${fmtMHz(b.width).replace(" MHz", "")} MHz wide${other}`);
+        lines.push(d);
+      }
+    }
+    if (!lines.length) { box.textContent = "No bands listed for this antenna."; return; }
+    box.replaceChildren(...lines);
+    if (models.size) box.appendChild(el("div", "meta", `Antenna${models.size > 1 ? "s" : ""}: ${[...models].join("; ")}`));
+  }, () => {
+    if (box.isConnected) box.textContent = "Couldn't load the band list (no signal?). Tap again to retry.";
+  });
+}
+
 export function showSiteCard(to, r, at = to) {
   lastCard = [to, r, at];
   showSectorLine();
@@ -604,17 +665,31 @@ export function showSiteCard(to, r, at = to) {
   const rows = [];
   for (const rec of records) {
     if (rec.layer === "cell") {
-      for (const { who, az } of rec.sectors) rows.push({ who: [tag(who)], text: `${CARRIER_NAMES[who]} sector ${az}°`, al: alignment(r.backTrue, az) });
-      if (!rec.sectors.length) rows.push({ who: rec.carriers.map(tag), text: "Mobile antennas", al: alignment(r.backTrue, null) });
+      for (const { who, az, bw, h } of rec.sectors) {
+        rows.push({ who: [tag(who)], text: `${CARRIER_NAMES[who]} sector ${az}°`, sub: heightBeam([h], bw),
+          al: alignment(r.backTrue, az), open: { id: rec.id, who: [who], az, h } });
+      }
+      if (!rec.sectors.length) {
+        rows.push({ who: rec.carriers.map(tag), text: "Mobile antennas", al: alignment(r.backTrue, null),
+          open: { id: rec.id, who: rec.carriers, az: null, h: null } });
+      }
     } else {
       const groups = new Map();
       for (const x of rec.systems) {
         const k = `${x.who}|${x.az}|${x.kind}`;
-        if (!groups.has(k)) groups.set(k, { ...x, freqs: [] });
-        groups.get(k).freqs.push(`${fmtMHz(x.mhz).replace(" MHz", "")}${x.tr ? ` ${x.tr}` : ""}`);
+        if (!groups.has(k)) groups.set(k, { ...x, freqs: [], hs: [], models: new Set(), bws: new Set() });
+        const g = groups.get(k);
+        g.freqs.push(`${fmtMHz(x.mhz).replace(" MHz", "")}${x.tr ? ` ${x.tr}` : ""}`);
+        g.hs.push(x.h);
+        if (x.model) g.models.add(x.model);
+        if (x.bw) g.bws.add(x.bw);
       }
       for (const g of groups.values()) {
-        rows.push({ who: [], text: `${g.who} · ${g.kind}`, sub: `${g.freqs.join(", ")} MHz${g.az != null ? ` · aimed ${g.az}°` : ""}`, al: alignment(r.backTrue, g.az) });
+        const extra = heightBeam(g.hs, null);
+        rows.push({ who: [], text: `${g.who} · ${g.kind}`,
+          sub: `${g.freqs.join(", ")} MHz${g.az != null ? ` · aimed ${g.az}°` : ""}${extra ? ` · ${extra}` : ""}`,
+          al: alignment(r.backTrue, g.az),
+          lmr: g.models.size || g.bws.size ? { models: [...g.models], bws: [...g.bws].sort((a, b) => a - b) } : null });
       }
     }
   }
@@ -624,12 +699,25 @@ export function showSiteCard(to, r, at = to) {
   const draw = (n) => {
     list.replaceChildren(...rows.slice(0, n).map((row) => {
       const li = el("li");
+      const top = el("div", "al-row");
       const left = el("div");
       const line = el("div");
       line.append(...row.who, row.who.length ? " " : "", row.text);
+      const canOpen = row.open || row.lmr;
+      if (canOpen) line.appendChild(el("span", "chev", "▸"));
       left.appendChild(line);
       if (row.sub) left.appendChild(el("div", "meta", row.sub));
-      li.append(left, el("span", `al-${row.al.status}`, alignmentText(row.al)));
+      top.append(left, el("span", `al-${row.al.status}`, alignmentText(row.al)));
+      li.appendChild(top);
+      if (canOpen) {
+        li.classList.add("can-open");
+        li.tabIndex = 0;
+        li.setAttribute("role", "button");
+        li.setAttribute("aria-expanded", "false");
+        const toggle = () => toggleBands(li, row);
+        li.onclick = toggle;
+        li.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
+      }
       return li;
     }));
     if (rows.length > n) list.appendChild(Object.assign(el("li"), { className: "al-more" }))

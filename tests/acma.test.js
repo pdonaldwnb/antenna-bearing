@@ -1,11 +1,12 @@
 import { test, equal, near, assert } from "./harness.js";
-import { normalise, nearby, matches, alignment, angleBetween, quickDistance, fmtMHz, loadLayer } from "../js/acma.js";
+import { normalise, nearby, matches, alignment, angleBetween, quickDistance, fmtMHz, loadLayer, bandsFor, loadDetail } from "../js/acma.js";
 
 // Made-up sites and licensees.
 const CELL = {
   built: "2026-01-01",
   sites: [
-    { id: 1, lat: -37.80, lon: 145.00, n: "Example Hill Tower", c: ["T", "O"], b: [700, 1800], s: { T: [0, 120, 240], O: [90] } },
+    { id: 1, lat: -37.80, lon: 145.00, n: "Example Hill Tower", c: ["T", "O"], b: [700, 1800], s: { T: [0, 120, 240], O: [90] },
+      w: { T: [65, 65, 33], O: [null] }, h: { T: [30, 30, 31], O: [null] } },
     { id: 2, lat: -37.90, lon: 145.10, n: "Sample Rooftop", c: ["V"], b: [850, 2100], s: {}, p: 100 },
     { id: 3, lat: -36.00, lon: 147.00, n: "Far Away Mast", c: ["T"], b: [3500], s: { T: [180] } },
   ],
@@ -14,20 +15,51 @@ const LMR = {
   built: "2026-01-01",
   licensees: ["Acme Water Pty Ltd", "Private licensee"],
   kinds: ["Land mobile", "Point to point"],
+  models: ["", "Acme Yagi 9"],
   sites: [
-    { id: 10, lat: -37.81, lon: 145.01, n: "Reservoir Site", x: [[0, 450.5125, "T", null, 0], [0, 460.5125, "R", 200, 1]] },
+    { id: 10, lat: -37.81, lon: 145.01, n: "Reservoir Site", x: [[0, 450.5125, "T", null, 0], [0, 460.5125, "R", 200, 1, 35, 18, 1]] },
     { id: 11, lat: -37.85, lon: 145.05, n: "Farm Shed", x: [[1, 477.0, "T", null, 0]], p: 0 },
   ],
 };
 const cell = normalise("cell", CELL);
 const lmr = normalise("lmr", LMR);
 const from = { lat: -37.80, lon: 145.00 };
+const same = (a, b, msg) => equal(JSON.stringify(a), JSON.stringify(b), msg);
 
 test("mobile tower sites have carriers, bands and one sector per direction", () => {
   equal(cell[0].name, "Example Hill Tower");
   equal(cell[0].sectors.length, 4);
   equal(cell[0].sectors[3].who, "O");
   equal(cell[1].sectors.length, 0);
+});
+
+test("beam width and antenna height per sector, null when not listed", () => {
+  same(cell[0].sectors[2], { who: "T", az: 240, bw: 33, h: 31 });
+  same(cell[0].sectors[3], { who: "O", az: 90, bw: null, h: null });
+  equal(cell[2].sectors[0].h, null, "older files without heights");
+  equal(lmr[0].systems[1].h, 18);
+  equal(lmr[0].systems[1].model, "Acme Yagi 9");
+  equal(lmr[0].systems[0].h, null);
+  equal(lmr[0].systems[0].model, "");
+});
+
+test("bands for one sector, and for antennas with no direction", () => {
+  const D = { models: ["Make A Panel", "Make B Panel"], sites: { 1: { T: [
+    [778, 20, 30, 0, 0, 120], [1825, 40, 31, 1, 240], [2100, 10, null, 0], [3500, 60, 30, 1, 0, 120, 240],
+  ] } } };
+  same(bandsFor(D, 1, "T", 0).map((b) => b.mhz), [778, 3500]);
+  same(bandsFor(D, 1, "T", 240), [{ mhz: 1825, width: 40, h: 31, model: "Make B Panel" }, { mhz: 3500, width: 60, h: 30, model: "Make B Panel" }]);
+  same(bandsFor(D, 1, "T", null), [{ mhz: 2100, width: 10, h: null, model: "Make A Panel" }]);
+  same(bandsFor(D, 1, "O", 0), [], "carrier not there");
+  same(bandsFor(D, 99, "T", 0), [], "site not there");
+});
+
+test("band file is fetched once", async () => {
+  let n = 0;
+  const fake = () => { n++; return Promise.resolve({ ok: true, json: () => Promise.resolve({ models: [], sites: {} }) }); };
+  await loadDetail(fake, 1);
+  await loadDetail(fake, 1);
+  equal(n, 1);
 });
 
 test("400–520 MHz sites carry licensee names and kinds", () => {
