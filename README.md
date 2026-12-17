@@ -27,6 +27,7 @@ It runs on iPhone and iPad and works with no signal once it has been opened once
 - **Saved sites:** keep far-end sites by name on this device.
 - **Nearby (Victoria):** pick the far end from ACMA's list of radio sites near you. Choose **Mobile towers** (filter by Telstra, Optus or Vodafone) or **400–520 MHz** (land mobile and fixed links), or search by site name, licensee, carrier or frequency (e.g. `450.51`). Tap a site to use it. The **Full screen** switch shows the list full screen with a map of the sites instead of inside the To card; the page remembers your choice.
 - **Site antennas:** after choosing a site, a card lists its antennas and says whether each points toward you, to the side, or away, from the direction in the ACMA licence. Antennas with no direction show as *Omni / unspecified*. Check on site: licence records can be out of date.
+- **The map:** drag it around, and zoom with pinch, double-tap, the mouse wheel or + and −, down to rooftop level (zoom 21; beyond the imagery's own detail the picture is enlarged, so it gets softer). Your GPS updating doesn't move the map. **Fit** shows both points again; choosing a new far end fits automatically.
 - **Sites on the map:** the **● Mobile** and **■ 400–520** buttons on the map show nearby sites as pins. Tap a pin, then **Set as To**.
 
 ## How it works

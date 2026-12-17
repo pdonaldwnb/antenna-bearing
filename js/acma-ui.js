@@ -416,7 +416,7 @@ export function mapOverlay(container, view) {
       container.appendChild(b);
     }
   }
-  container.appendChild(toggles);
+  (view.controls || container).appendChild(toggles);
 }
 
 function popup(container, s, p, view) {

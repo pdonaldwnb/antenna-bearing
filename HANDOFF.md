@@ -13,9 +13,11 @@ A phone web page for lining up antennas: distance, plus true and magnetic bearin
 - **Updates and offline (17 Dec 2026):** the page switches to a new version by itself when one has downloaded, or shows a "New version ready" button if you're typing. It also checks for updates when brought back from the background. Offline copy installs fresh files (`cache: "reload"`). Tested in headless Edge: offline page, bearings and both Nearby lists work with the server off; new versions are picked up.
 - Published on GitHub Pages: https://pdonaldwnb.github.io/antenna-bearing/ (repo github.com/pdonaldwnb/antenna-bearing). 47 browser checks pass. Tested by the user on their iPhone.
 
+- **Map (17 Dec 2026):** the results map can be dragged and zoomed (pinch, double-tap, wheel, + −) to zoom 21, with tiles enlarged past satellite 18 / street 19. GPS updates keep your view; **Fit** button, and it refits when the far end changes.
+
 ## Files/State
 - Folder `C:\Projects\Claude Code Projects\Antenna Bearing`, its own git repo, on `main`, pushed.
-- Code: `index.html`, `css/style.css`, `js/` (`app.js` wiring, `geodesic.js`, `wmm.js` + `wmm2025.js`, `parse.js`, `calc.js`, `format.js`, `sites.js`, `map.js`, `picker.js`, `acma.js`, `acma-ui.js`), `sw.js` (offline copy, cache `ab-v5`).
+- Code: `index.html`, `css/style.css`, `js/` (`app.js` wiring, `geodesic.js`, `wmm.js` + `wmm2025.js`, `parse.js`, `calc.js`, `format.js`, `sites.js`, `map.js`, `picker.js`, `acma.js`, `acma-ui.js`), `sw.js` (offline copy, cache `ab-v6`).
 - ACMA data: `data/*.json`, built by `scripts/build-acma-vic.py`, updated by `.github/workflows/update-acma-data.yml`.
 - Checks: serve the folder and open `/tests/`.
 - Design and plan: `docs/superpowers/`. Mockups in `.mockups/` (not in git), including `acma-sites.html`.
