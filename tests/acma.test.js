@@ -6,7 +6,7 @@ const CELL = {
   built: "2026-01-01",
   sites: [
     { id: 1, lat: -37.80, lon: 145.00, n: "Example Hill Tower", c: ["T", "O"], b: [700, 1800], s: { T: [0, 120, 240], O: [90] } },
-    { id: 2, lat: -37.90, lon: 145.10, n: "Sample Rooftop", c: ["V"], b: [850, 2100], s: {} },
+    { id: 2, lat: -37.90, lon: 145.10, n: "Sample Rooftop", c: ["V"], b: [850, 2100], s: {}, p: 100 },
     { id: 3, lat: -36.00, lon: 147.00, n: "Far Away Mast", c: ["T"], b: [3500], s: { T: [180] } },
   ],
 };
@@ -16,7 +16,7 @@ const LMR = {
   kinds: ["Land mobile", "Point to point"],
   sites: [
     { id: 10, lat: -37.81, lon: 145.01, n: "Reservoir Site", x: [[0, 450.5125, "T", null, 0], [0, 460.5125, "R", 200, 1]] },
-    { id: 11, lat: -37.85, lon: 145.05, n: "Farm Shed", x: [[1, 477.0, "T", null, 0]] },
+    { id: 11, lat: -37.85, lon: 145.05, n: "Farm Shed", x: [[1, 477.0, "T", null, 0]], p: 0 },
   ],
 };
 const cell = normalise("cell", CELL);
@@ -103,4 +103,11 @@ test("a layer is fetched once, and again after a failure", async () => {
   equal(calls, 3);
   equal(a, b);
   equal(a.sites.length, 3);
+});
+
+test("ACMA position accuracy: within 10 m unless the file says 100 m or unknown", () => {
+  equal(cell[0].prec, 10);
+  equal(cell[1].prec, 100);
+  equal(lmr[0].prec, 10);
+  equal(lmr[1].prec, 0);
 });

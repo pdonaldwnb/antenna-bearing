@@ -5,21 +5,23 @@ import { computeLink } from "./calc.js";
 import { inverse } from "./geodesic.js";
 import { fmtBearing, fmtDistance, fmtDecl, fmtUncertainty } from "./format.js";
 import { listSites, saveSite, deleteSite } from "./sites.js";
-import { renderMap } from "./map.js";
+import { renderMap, moveFarEnd } from "./map.js";
 import { openPicker } from "./picker.js";
-import { initNearby, mapOverlay, showSiteCard } from "./acma-ui.js";
+import { initNearby, mapOverlay, showSiteCard, chosenSite } from "./acma-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const SETTLED_ACCURACY_M = 10;
 const SETTLED_READINGS = 3;
 const LAST_TO_KEY = "antennaBearing.lastTo";
 const MAP_STYLE_KEY = "antennaBearing.mapStyle";
+const NUDGE_KEY = "antennaBearing.nudge";
 
 let gps = null;               // {lat, lon, accuracy}
 let recentAccuracies = [];
 let manualFrom = false;
 let mapStyle = localStorage.getItem(MAP_STYLE_KEY) || "satellite";
 let lastMap = null;           // {from, to, style} last drawn
+let nudge = null;             // far end moved on the map: {orig: {lat, lon}, origText, text}
 
 // ---- From: GPS ----
 function startGps() {
@@ -75,6 +77,7 @@ $("toInput").value = localStorage.getItem(LAST_TO_KEY) || "";
 $("toInput").addEventListener("input", () => {
   localStorage.setItem(LAST_TO_KEY, $("toInput").value);
   $("siteSelect").value = "";
+  setNudge(null);
   update();
 });
 $("fromInput").addEventListener("input", update);
@@ -118,6 +121,7 @@ $("siteSelect").onchange = () => {
   if (!s) return;
   $("toInput").value = `${s.lat}, ${s.lon}`;
   localStorage.setItem(LAST_TO_KEY, $("toInput").value);
+  setNudge(null);
   update();
 };
 
@@ -158,7 +162,7 @@ function update() {
   const ready = from && to;
   $("results").hidden = !ready;
   $("mapCard").hidden = !ready;
-  if (!ready) { showSiteCard(to, null); return; }
+  if (!ready) { showSiteCard(to, null); showMapHint(null); return; }
 
   const r = computeLink(from, to, from.accuracy || 0);
   const warnings = [];
@@ -172,6 +176,7 @@ function update() {
     $("resultBody").hidden = true;
     $("mapCard").hidden = true;
     showSiteCard(to, null);
+    showMapHint(null);
     return;
   }
   $("resultBody").hidden = false;
@@ -191,7 +196,8 @@ function update() {
   $("rBackTrue").textContent = fmtBearing(r.backTrue);
   $("rBackMag").textContent = fmtBearing(r.backMag);
   $("rBackDecl").textContent = fmtDecl(r.declTo);
-  showSiteCard(to, r);
+  showSiteCard(to, r, nudge ? nudge.orig : to);
+  showMapHint(to);
 
   $("gmapsLink").href = `https://www.google.com/maps/search/?api=1&query=${to.lat},${to.lon}`;
   drawMap(from, to);
@@ -207,8 +213,77 @@ function drawMap(from, to, force = false) {
   const moved = (p, q) => !q || inverse(p.lat, p.lon, q.lat, q.lon).distance > 10;
   if (!force && lastMap && lastMap.style === mapStyle && !moved(from, lastMap.from) && !moved(to, lastMap.to)) return;
   lastMap = { from, to, style: mapStyle };
-  renderMap($("map"), from, to, mapStyle, mapOverlay);
+  renderMap($("map"), from, to, mapStyle, mapOverlay, onFarEnd);
 }
+
+// ---- Moving the far end on the map (press and hold the red pin) ----
+const fmtCoord = (lat, lon) => `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+
+function setNudge(n) {
+  nudge = n;
+  if (n) localStorage.setItem(NUDGE_KEY, JSON.stringify(n));
+  else localStorage.removeItem(NUDGE_KEY);
+}
+
+// Called by the map as the pin moves (done = false) and when it's dropped.
+function onFarEnd(lat, lon, done) {
+  const before = currentTo();
+  if (!before) return "";
+  const text = fmtCoord(lat, lon);
+  const n = nudge || { orig: { lat: before.lat, lon: before.lon }, origText: $("toInput").value };
+  n.text = text;
+  $("toInput").value = text;
+  $("siteSelect").value = "";
+  $("deleteSiteBtn").hidden = true;
+  localStorage.setItem(LAST_TO_KEY, text);
+  if (done) {
+    // Put back where it started: nothing to undo.
+    setNudge(inverse(n.orig.lat, n.orig.lon, lat, lon).distance < 0.5 ? null : n);
+    if (!nudge) $("toInput").value = n.origText;
+  } else {
+    nudge = n;            // saved when dropped
+  }
+  if (lastMap) lastMap = { ...lastMap, to: { lat, lon } };   // the map already shows it there
+  update();
+  const r = computeLink(currentFrom() || before, { lat, lon }, 0);
+  return r.samePoint ? "" : `${fmtBearing(r.magBearing)} magnetic · ${fmtDistance(r.distance)}`;
+}
+
+$("undoMoveBtn").onclick = () => {
+  if (!nudge) return;
+  const { orig, origText } = nudge;
+  setNudge(null);
+  $("toInput").value = origText;
+  localStorage.setItem(LAST_TO_KEY, origText);
+  moveFarEnd(orig.lat, orig.lon);
+  if (lastMap) lastMap = { ...lastMap, to: orig };
+  update();
+};
+
+// Under the map: how far the far end was moved (with Undo), or a hint.
+function showMapHint(to) {
+  const hint = $("mapHint"), bar = $("movedBar");
+  if (!to) { hint.textContent = ""; bar.hidden = true; return; }
+  if (nudge) {
+    const d = inverse(nudge.orig.lat, nudge.orig.lon, to.lat, to.lon).distance;
+    const fromAcma = chosenSite(nudge.orig.lat, nudge.orig.lon);
+    $("movedText").textContent = `Moved ${fmtDistance(d)} from ${fromAcma ? "the ACMA position" : "where it was"}`;
+    bar.hidden = false;
+    hint.hidden = true;
+    return;
+  }
+  bar.hidden = true;
+  hint.hidden = false;
+  const site = chosenSite(to.lat, to.lon);
+  if (site && site.prec !== 10) {
+    hint.className = "map-hint warn";
+    hint.textContent = `ACMA position: ${site.prec === 100 ? "within 100 m" : "accuracy unknown"} · press and hold the red pin to move it`;
+  } else {
+    hint.className = "map-hint";
+    hint.textContent = "To fine-tune the far end, press and hold the red pin, then drag it.";
+  }
+}
+document.addEventListener("acmaloaded", () => showMapHint(currentTo()));
 
 for (const btn of document.querySelectorAll(".seg button")) {
   btn.classList.toggle("on", btn.dataset.style === mapStyle);
@@ -246,6 +321,12 @@ function setTo(lat, lon) {
 initNearby({ getFrom: currentFrom, setTo, getMapStyle: () => mapStyle });
 
 // ---- Start ----
+try {
+  const n = JSON.parse(localStorage.getItem(NUDGE_KEY) || "null");
+  // Still the far end in use (e.g. after the page updated itself): keep its Undo.
+  if (n && n.text === $("toInput").value && Number.isFinite(n.orig?.lat)) nudge = n;
+  else localStorage.removeItem(NUDGE_KEY);
+} catch { localStorage.removeItem(NUDGE_KEY); }
 refreshSites();
 startGps();
 update();

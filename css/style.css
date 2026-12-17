@@ -178,6 +178,17 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 /* The results map can be dragged, pinched and zoomed: the page doesn't scroll on it. */
 .map { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .map.dragging { cursor: grabbing; }
+.map, .map * { -webkit-touch-callout: none; }
+.map.moving-far { cursor: grabbing; }
+.map .drag-pill { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); pointer-events: none;
+  background: rgba(15, 42, 46, .88); color: #fff; font-size: 14px; font-weight: 700; padding: 6px 12px;
+  border-radius: 999px; white-space: nowrap; max-width: calc(100% - 80px); overflow: hidden; text-overflow: ellipsis; }
+.map-hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.map-hint.warn { color: var(--warn); font-weight: 700; }
+.moved { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px;
+  background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 6px 6px 6px 12px; font-size: 14px; font-weight: 700; }
+.moved[hidden] { display: none; }
+.moved button { min-height: 36px; font-size: 14px; padding: 0 12px; }
 .map-layer, .map-controls { position: absolute; inset: 0; }
 .map-layer { will-change: transform; }
 .map-controls { pointer-events: none; }

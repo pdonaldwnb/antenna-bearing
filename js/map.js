@@ -88,27 +88,49 @@ export function fitZoom(from, to, w, h) {
 // The one results map. The view (zoom and centre) is kept between redraws,
 // so GPS updates don't undo panning or zooming. It is fitted to both points
 // only when first drawn, when the far end changes, or when Fit is tapped.
-let state = null;   // {container, from, to, style, overlay, zoom, cx, cy}  cx, cy: world px of the centre
+let state = null;   // {container, from, to, style, overlay, onFarEnd, zoom, cx, cy}  cx, cy: world px of the centre
+const HOLD_MS = 450;          // press this long on the Far end pin to pick it up
+const HOLD_RADIUS = 30;       // px around the pin that count as pressing it
+let pinMoving = false;        // the Far end pin is being dragged: hold off redraws
 
 /**
  * Draw (or redraw) the map in `container`. style: "satellite" | "street".
  * overlay(layer, view), if given, adds extra marks under the two points;
  * view has toXY(lat, lon), the visible bounds {north, south, east, west},
  * width, height, and `controls` for anything that must not move with the map.
+ * onFarEnd(lat, lon, done), if given, lets you press and hold the Far end pin
+ * and drag it: it is called as the pin moves (done = false) and when it is
+ * dropped (done = true), and may return a short text to show while dragging.
  */
-export function renderMap(container, from, to, style = "satellite", overlay = null) {
+export function renderMap(container, from, to, style = "satellite", overlay = null, onFarEnd = null) {
   // Draw across the 180° line the short way.
   let toLon = to.lon;
   if (toLon - from.lon > 180) toLon -= 360;
   if (toLon - from.lon < -180) toLon += 360;
   const target = { lat: to.lat, lon: toLon };
+  if (pinMoving && state && state.container === container) {
+    state.from = from;          // a GPS update mid-drag: drawn when the pin is dropped
+    return;
+  }
 
-  const refit = !state || state.container !== container ||
-    state.to.lat !== target.lat || state.to.lon !== target.lon;
+  const refit = !state || state.container !== container || !samePlace(state.to, target);
   const keep = state && !refit ? { zoom: state.zoom, cx: state.cx, cy: state.cy } : null;
-  state = { container, from, to: target, style, overlay, ...keep };
+  state = { container, from, to: target, style, overlay, onFarEnd, ...keep };
   if (refit) fit();
   setupGestures(container);
+  draw();
+}
+
+// Within about a metre: rounding the far end to 6 decimals isn't a new far end.
+const samePlace = (a, b) => Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
+
+/** Put the far end somewhere else without changing the view (used by Undo). */
+export function moveFarEnd(lat, lon) {
+  if (!state) return;
+  let l = lon;
+  if (l - state.from.lon > 180) l -= 360;
+  if (l - state.from.lon < -180) l += 360;
+  state.to = { lat, lon: l };
   draw();
 }
 
@@ -170,12 +192,14 @@ function draw() {
   const ax = a.x - left, ay = a.y - top, bx = b.x - left, by = b.y - top;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.innerHTML = `
-    <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
-    <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#e5383b" stroke-width="3" stroke-linecap="round"/>
+    <circle class="ghost" r="8" fill="rgba(229,56,59,.25)" stroke="#fff" stroke-width="2" stroke-dasharray="3 3" display="none"/>
+    <line class="ln" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+    <line class="ln" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#e5383b" stroke-width="3" stroke-linecap="round"/>
     <circle cx="${ax}" cy="${ay}" r="9" fill="#0a58ca" stroke="#fff" stroke-width="3"/>
-    <circle cx="${bx}" cy="${by}" r="9" fill="#e5383b" stroke="#fff" stroke-width="3"/>
+    <circle class="ring" cx="${bx}" cy="${by}" r="24" fill="rgba(229,56,59,.25)" display="none"/>
+    <circle class="far" cx="${bx}" cy="${by}" r="9" fill="#e5383b" stroke="#fff" stroke-width="3"/>
     ${label(ax, ay, "You")}
-    ${label(bx, by, "Far end")}`;
+    ${label(bx, by, "Far end", "far-l")}`;
   layer.appendChild(svg);
 
   const zoomBox = document.createElement("div");
@@ -204,8 +228,8 @@ function draw() {
   controls.appendChild(at);
 }
 
-function label(x, y, text) {
-  return `<text x="${x + 14}" y="${y + 5}" font-size="14" font-weight="700" fill="#fff"
+function label(x, y, text, cls = "") {
+  return `<text class="${cls}" x="${x + 14}" y="${y + 5}" font-size="14" font-weight="700" fill="#fff"
     stroke="#000" stroke-width="3" paint-order="stroke">${text}</text>`;
 }
 
@@ -224,16 +248,23 @@ function setupGestures(container) {
   let pinch = null;   // {d0, s, mx, my}
   let lastTap = { t: 0, x: 0, y: 0 };
   let lastWheel = 0;
+  let hold = null;    // {id, x, y, timer}  waiting to see if a press on the Far end pin is held
+  let moving = null;  // {id, offX, offY, lat, lon, frame}  the Far end pin is picked up
+  let swallowClick = false;
   const layer = () => container.querySelector(".map-layer");
   const local = (e) => { const r = container.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const pair = () => [...pointers.values()];
 
   container.addEventListener("pointerdown", (e) => {
     if (!state || state.container !== container) return;
-    if (e.target.closest("button, a, .pop")) return;    // pins, buttons, pop-ups keep their taps
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    try { container.setPointerCapture(e.pointerId); } catch { /* keep going without capture */ }
     const p = local(e);
+    // The chosen site's own pin sits under the Far end pin, so a press there may still pick it up.
+    const nearFar = state.onFarEnd && pointers.size === 0 && !moving &&
+      Math.hypot(p.x - farXY().x, p.y - farXY().y) <= HOLD_RADIUS;
+    const onWidget = e.target.closest("button, a, .pop");
+    if (onWidget && (!nearFar || e.target.closest(".map-controls, .pop"))) return;   // buttons, pins, pop-ups keep their taps
+    if (!onWidget) { try { container.setPointerCapture(e.pointerId); } catch { /* keep going without capture */ } }
     pointers.set(e.pointerId, p);
     if (pointers.size === 1) {
       const now = Date.now();
@@ -244,10 +275,13 @@ function setupGestures(container) {
         return;
       }
       lastTap = { t: now, x: p.x, y: p.y };
+      if (nearFar) hold = { id: e.pointerId, x: p.x, y: p.y, timer: setTimeout(() => lift(e.pointerId), HOLD_MS) };
+      if (onWidget) return;                           // a press on a pin: only a hold, no map drag
       drag = { x: p.x, y: p.y, dx: 0, dy: 0 };
       container.classList.add("dragging");
     } else if (pointers.size === 2) {
       lastTap.t = 0;                                  // a pinch isn't half of a double-tap
+      cancelHold();
       endDrag();
       const [a, b] = pair();
       pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
@@ -256,7 +290,10 @@ function setupGestures(container) {
 
   container.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) return;
-    pointers.set(e.pointerId, local(e));
+    const p = local(e);
+    pointers.set(e.pointerId, p);
+    if (moving) { if (e.pointerId === moving.id) moveTo(p); return; }
+    if (hold && Math.hypot(p.x - hold.x, p.y - hold.y) > 8) cancelHold();   // moved: it's a map drag
     const l = layer();
     if (pinch && pointers.size === 2) {
       const [a, b] = pair();
@@ -287,6 +324,11 @@ function setupGestures(container) {
   const up = (e) => {
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
+    cancelHold();
+    if (moving) {
+      if (e.pointerId === moving.id) drop();
+      return;
+    }
     if (pinch) {
       if (pointers.size < 2) {
         const { s, mx, my } = pinch;
@@ -301,6 +343,85 @@ function setupGestures(container) {
   };
   container.addEventListener("pointerup", up);
   container.addEventListener("pointercancel", up);
+  // After moving the pin, don't let the release also tap a site pin under it.
+  container.addEventListener("click", (e) => {
+    if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  // iPhone: no "copy / look up" menu from a long press on the map.
+  container.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // ---- Moving the Far end pin ----
+  function farXY() {
+    const w = container.clientWidth, h = container.clientHeight;
+    const b = project(state.to.lat, state.to.lon, state.zoom);
+    return { x: b.x - (state.cx - w / 2), y: b.y - (state.cy - h / 2) };
+  }
+
+  function cancelHold() {
+    if (hold) { clearTimeout(hold.timer); hold = null; }
+  }
+
+  function lift(id) {
+    hold = null;
+    if (!state || state.container !== container || !pointers.has(id) || pinch) return;
+    if (drag) {                                       // the press began a map drag: undo it
+      drag = null;
+      container.classList.remove("dragging");
+      const l = layer();
+      if (l) l.style.transform = "";
+    }
+    const p = pointers.get(id), f = farXY();
+    moving = { id, offX: f.x - p.x, offY: f.y - p.y, lat: state.to.lat, lon: state.to.lon, frame: 0 };
+    pinMoving = true;
+    swallowClick = true;
+    container.classList.add("moving-far");
+    const svg = container.querySelector(".map-layer svg");
+    const ghost = svg.querySelector(".ghost");
+    ghost.setAttribute("cx", f.x); ghost.setAttribute("cy", f.y); ghost.removeAttribute("display");
+    svg.querySelector(".ring").removeAttribute("display");
+    svg.querySelector(".far").setAttribute("r", 13);
+    const pill = document.createElement("div");
+    pill.className = "drag-pill";
+    pill.textContent = "Drag to the right spot · let go to drop";
+    container.querySelector(".map-controls").appendChild(pill);
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+
+  function moveTo(p) {
+    const w = container.clientWidth, h = container.clientHeight;
+    const x = p.x + moving.offX, y = p.y + moving.offY;
+    const ll = unproject(state.cx - w / 2 + x, state.cy - h / 2 + y, state.zoom);
+    moving.lat = ll.lat; moving.lon = ll.lon;
+    const svg = container.querySelector(".map-layer svg");
+    for (const ln of svg.querySelectorAll(".ln")) { ln.setAttribute("x2", x); ln.setAttribute("y2", y); }
+    for (const c of svg.querySelectorAll(".far, .ring")) { c.setAttribute("cx", x); c.setAttribute("cy", y); }
+    const t = svg.querySelector(".far-l");
+    t.setAttribute("x", x + 14); t.setAttribute("y", y + 5);
+    // Tell the page about 30 times a second at most.
+    if (!moving.frame) {
+      moving.frame = setTimeout(() => {
+        if (!moving) return;
+        moving.frame = 0;
+        const text = state.onFarEnd(moving.lat, moving.lon, false);
+        const pill = container.querySelector(".drag-pill");
+        if (pill && text) pill.textContent = text;
+      }, 30);
+    }
+  }
+
+  function drop() {
+    const m = moving;
+    moving = null;
+    pinMoving = false;
+    clearTimeout(m.frame);
+    container.classList.remove("moving-far");
+    pointers.clear();
+    if (!samePlace(m, state.to)) {                    // picked up and put back: nothing changes
+      state.to = { lat: m.lat, lon: m.lon };
+      state.onFarEnd(m.lat, m.lon, true);
+    }
+    draw();
+  }
 
   container.addEventListener("wheel", (e) => {
     if (!state || state.container !== container) return;

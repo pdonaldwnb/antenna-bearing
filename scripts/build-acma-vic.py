@@ -136,7 +136,14 @@ def load_sites(zf):
         if AREA_NAME.search(name):
             dropped["area"] += 1
             continue
-        sites[r["SITE_ID"]] = {"id": int(r["SITE_ID"]), "lat": round(lat, 5), "lon": round(lon, 5), "n": name}
+        site = {"id": int(r["SITE_ID"]), "lat": round(lat, 5), "lon": round(lon, 5), "n": name}
+        # ACMA's own position accuracy. "Within 10 metres" (most sites) is left out to keep files small.
+        prec = (r.get("SITE_PRECISION") or "").lower()
+        if "100" in prec:
+            site["p"] = 100
+        elif "10" not in prec:
+            site["p"] = 0                               # unknown
+        sites[r["SITE_ID"]] = site
     return sites, dropped
 
 

@@ -51,7 +51,23 @@ function button(cls, text, onClick) {
 }
 
 function getLayer(layer) {
-  return loadLayer(layer).then((d) => (data[layer] = d));
+  return loadLayer(layer).then((d) => {
+    const fresh = !data[layer];
+    data[layer] = d;
+    if (fresh) document.dispatchEvent(new Event("acmaloaded"));
+    return d;
+  });
+}
+
+/**
+ * The ACMA site last chosen from Nearby or a pin, if it is at (lat, lon) and
+ * its file has loaded: {name, prec} (prec: ACMA's accuracy in metres, 0 = unknown).
+ */
+export function chosenSite(lat, lon) {
+  const s = prefs.site;
+  if (!s || quickDistance(s.lat, s.lon, lat, lon) > 2) return null;
+  const rec = data[s.layer]?.sites.find((x) => x.id === s.id);
+  return rec ? { name: rec.name, prec: rec.prec } : null;
 }
 
 const siteKey = (s) => `${s.layer}:${s.id}`;
@@ -447,12 +463,13 @@ function popup(container, s, p, view) {
 /**
  * Show which antennas at the chosen site face you.
  * to: the far end now in use. r: computeLink() result, or null to hide.
+ * at: where the site was before the far end was moved on the map (default: to).
  */
-export function showSiteCard(to, r) {
-  lastCard = [to, r];
+export function showSiteCard(to, r, at = to) {
+  lastCard = [to, r, at];
   const card = document.getElementById("siteCard");
   const s = prefs.site;
-  if (!s || !to || !r || r.samePoint || quickDistance(s.lat, s.lon, to.lat, to.lon) > 2) {
+  if (!s || !to || !r || r.samePoint || !at || quickDistance(s.lat, s.lon, at.lat, at.lon) > 2) {
     card.hidden = true;
     return;
   }

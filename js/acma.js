@@ -32,14 +32,14 @@ export function loadLayer(layer, fetchFn = fetch, retryMs = 1500) {
 export function normalise(layer, json) {
   if (layer === "cell") {
     return json.sites.map((s) => ({
-      layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n,
+      layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n, prec: s.p ?? 10,
       carriers: s.c, bands: s.b,
       // One entry per antenna direction: {who: "T", az}
       sectors: Object.entries(s.s || {}).flatMap(([who, azs]) => azs.map((az) => ({ who, az }))),
     }));
   }
   return json.sites.map((s) => ({
-    layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n,
+    layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n, prec: s.p ?? 10,   // prec: metres, 0 = unknown
     // {who: "Licensee name", mhz, tr: "T"|"R"|"", az: number|null, kind}
     systems: s.x.map(([w, mhz, tr, az, k]) => ({ who: json.licensees[w], mhz, tr, az, kind: json.kinds[k] })),
   }));
