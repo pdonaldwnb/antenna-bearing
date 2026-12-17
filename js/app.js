@@ -8,6 +8,7 @@ import { listSites, saveSite, deleteSite } from "./sites.js";
 import { renderMap, moveFarEnd } from "./map.js";
 import { openPicker } from "./picker.js";
 import { initNearby, mapOverlay, showSiteCard, chosenSite } from "./acma-ui.js";
+import { VERSION, UPDATED, NOTICE_VERSION } from "./version.js";
 
 const $ = (id) => document.getElementById(id);
 const SETTLED_ACCURACY_M = 10;
@@ -319,6 +320,25 @@ function setTo(lat, lon) {
   $("toInput").dispatchEvent(new Event("input"));
 }
 initNearby({ getFrom: currentFrom, setTo, getMapStyle: () => mapStyle });
+
+// ---- Notice: shown once on first open (and again if its wording changes) ----
+const NOTICE_KEY = "antennaBearing.noticeSeen";
+if (localStorage.getItem(NOTICE_KEY) !== String(NOTICE_VERSION)) {
+  $("noticeSheet").hidden = false;
+  $("noticeOk").focus();
+}
+$("noticeOk").onclick = () => {
+  localStorage.setItem(NOTICE_KEY, String(NOTICE_VERSION));
+  $("noticeSheet").hidden = true;
+};
+$("noticeToggle").onclick = () => {
+  const open = $("noticeFull").hidden;
+  $("noticeFull").hidden = !open;
+  $("noticeToggle").textContent = open ? "Notice ▴" : "Notice ▾";
+  $("noticeToggle").setAttribute("aria-expanded", String(open));
+};
+$("versionLine").textContent = `Antenna Bearing · version ${VERSION} · updated ${
+  new Date(`${UPDATED}T12:00:00`).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}`;
 
 // ---- Start ----
 try {

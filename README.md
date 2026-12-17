@@ -21,6 +21,7 @@ It runs on iPhone and iPad and works with no signal once it has been opened once
    - **Type or paste:** copy the coordinates from Google Maps (press and hold the spot, for example `-27.4698, 153.0251`) and tap **Paste**. A full Google Maps link works too, but the short `maps.app.goo.gl` share links don't, because they don't contain the coordinates.
 5. Read off the magnetic bearing and set it on your compass.
 
+- **Notice:** on first open a short "Before you aim" notice appears: tap **I understand**. It comes back only if its wording changes. The full notice is also under **Notice** in the footer, with the page's version and date.
 - **Light / dark:** the round ☾ / ☀ button at the top switches between the light (teal) look for daytime and the dark look for dawn, dusk and night. The page remembers your choice. On first use it follows the phone's own setting.
 - **Compass dial:** the needle points along the magnetic bearing, and the big number under it is what you set on your compass.
 - **Type instead:** enter your own position by hand when GPS is poor. A Wi-Fi-only iPad has no GPS.
@@ -41,7 +42,7 @@ It runs on iPhone and iPad and works with no signal once it has been opened once
 
 ## Updating
 
-- **Any change to the page:** change `CACHE` in `sw.js` (for example `ab-v2`), so phones pick up the new version.
+- **Any change to the page:** raise `VERSION` (and the `UPDATED` date) in `js/version.js` and `CACHE` in `sw.js` to match (`ab-v` + the version), so phones pick up the new version. A check in `tests/` fails if they differ. To show the notice to everyone again after changing its wording, raise `NOTICE_VERSION`.
 - **Before 2030:** the magnetic model expires at the start of 2030, and from then on the page shows a warning. Replace `js/wmm2025.js` with the next model from NOAA (https://www.ncei.noaa.gov/products/world-magnetic-model), and update the test values.
 
 ## Checks

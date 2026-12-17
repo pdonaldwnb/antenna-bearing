@@ -109,10 +109,31 @@
     <button type="button" id="updateBtn" class="primary">New version ready · tap to update</button>
   </div>
 
+  <div id="noticeSheet" class="notice-shade" hidden>
+    <div class="notice-sheet" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+      <h2 id="noticeTitle">Before you aim</h2>
+      <ul>
+        <li>Bearings and distances are a guide only. Check coordinates against site documentation.</li>
+        <li>Set the <b>magnetic</b> bearing on your compass; declination is already applied.</li>
+        <li>Confirm final alignment by received signal level on site.</li>
+      </ul>
+      <p class="small">Provided as is, without warranty. Wireless Network Ballarat accepts no responsibility for alignments made without verification.</p>
+      <button type="button" id="noticeOk" class="primary">I understand</button>
+    </div>
+  </div>
+
   <footer>
+    Wireless Network Ballarat engineering tool · a guide only: confirm on site.
+    <button type="button" id="noticeToggle" class="link" aria-expanded="false" aria-controls="noticeFull">Notice ▾</button>
+    <div id="noticeFull" class="notice-full" hidden>
+          <p>Bearings and distances are a guide for antenna alignment only. Check coordinates against site documentation before aiming.</p>
+          <p>Set the magnetic bearing on your compass (declination is already applied); true bearings are for maps. Confirm final alignment by received signal level on site.</p>
+          <p>Provided as is, without warranty. Wireless Network Ballarat accepts no responsibility for alignments made without verification.</p>
+    </div>
     Bearings on the WGS84 ellipsoid. Magnetic from WMM2025 (valid to 2030).<br>
     Tower and licence data: Based on Australian Communications and Media Authority information.<br>
-    Nothing you enter leaves this device.
+    Nothing you enter leaves this device.<br>
+    <span id="versionLine">Antenna Bearing</span>
   </footer>
 </main>
 <script type="module" src="js/app.js"></script>

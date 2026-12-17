@@ -188,6 +188,25 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .moved { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px;
   background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 6px 6px 6px 12px; font-size: 14px; font-weight: 700; }
 .moved[hidden] { display: none; }
+
+/* Notice: once on first open, and in the footer */
+.notice-shade { position: fixed; inset: 0; z-index: 50; background: rgba(10, 20, 30, .55);
+  display: flex; align-items: flex-end; justify-content: center; }
+.notice-shade[hidden] { display: none; }
+.notice-sheet { background: var(--bg-solid); color: var(--text); width: 100%; max-width: 560px;
+  border-radius: 22px 22px 0 0; padding: 20px 18px calc(22px + env(safe-area-inset-bottom)); font-size: 16px; line-height: 1.45;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, .25); }
+.notice-sheet h2 { font-size: 19px; text-transform: none; letter-spacing: 0; color: var(--text); margin: 0 0 10px; }
+.notice-sheet ul { margin: 0 0 12px; padding-left: 20px; }
+.notice-sheet li { margin-bottom: 6px; }
+.notice-sheet .small { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.notice-sheet .primary { width: 100%; min-height: 54px; font-size: 18px; }
+footer #noticeToggle { min-height: 32px; font-size: inherit; font-weight: 700; color: var(--accent); }
+.notice-full { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px; margin: 6px 0 10px; color: var(--text); font-size: 13px; line-height: 1.45; }
+.notice-full[hidden] { display: none; }
+.notice-full p { margin: 0 0 6px; }
+.notice-full p:last-child { margin: 0; }
 .moved button { min-height: 36px; font-size: 14px; padding: 0 12px; }
 .map-layer, .map-controls { position: absolute; inset: 0; }
 .map-layer { will-change: transform; }

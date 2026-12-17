@@ -11,7 +11,7 @@ A phone web page (iPhone/iPad, offline-capable) giving distance, true and magnet
 - **No libraries and no build step.** Plain HTML/CSS/JS modules. The map is our own code over OpenStreetMap and Esri tiles.
 - **Privacy:** nothing the user enters leaves the device. Tests and examples use made-up coordinates and site names.
 - **Calculations are tested:** `geodesic.js` (Vincenty, WGS84) and `wmm.js` (WMM2025). Don't change them unless the task is about them.
-- **Offline:** after any page change, bump `CACHE` in `sw.js` and list any new file there. The page switches to a new version by itself (or shows a "New version ready" button if you're typing); `sw.js` installs with `cache: "reload"` so it never stores GitHub Pages' cached old files.
+- **Offline:** after any page change, bump `CACHE` in `sw.js` and `VERSION`/`UPDATED` in `js/version.js` together (`ab-v` + VERSION; a test checks), and list any new file in `sw.js`. The page switches to a new version by itself (or shows a "New version ready" button if you're typing); `sw.js` installs with `cache: "reload"` so it never stores GitHub Pages' cached old files.
 - **Look:** Teal light theme and dark "instrument" theme, switched by the ☾/☀ button. Colours are CSS variables at the top of `css/style.css`.
 - **Git:** commits use GitHub's no-reply email (local git config). Ask before committing and before publishing (pushing to `main` publishes).
 - **ACMA site data (Victoria):** `data/vic-cellular.json` and `data/vic-lmr-400.json` are made by `scripts/build-acma-vic.py` (Python standard library only) from ACMA's bulk register `https://cdn.acma.gov.au/rrl/spectra_rrl.zip`. The GitHub Action `.github/workflows/update-acma-data.yml` rebuilds them every Monday (or by hand) and commits only real changes. Don't hand-edit the JSON.
@@ -20,6 +20,7 @@ A phone web page (iPhone/iPad, offline-capable) giving distance, true and magnet
   - Left out on purpose: expired licences, ambulatory (portable) and amateur licences.
   - Page code: `js/acma.js` (loading, search, alignment; tested in `tests/acma.test.js`) and `js/acma-ui.js` (Nearby list in the To card or full screen via the slider, Site antennas card, map pins). The site files load only when first used.
 - **Map:** `js/map.js` keeps the results map's view between redraws (GPS updates don't move it); it fits both points only on first draw, a new far end, or **Fit**. Zoom goes to 21: tiles are enlarged past each source's `maxNative` (satellite 19, street 19), as the user chose. Press and hold the Far end pin to drag it (`onFarEnd` in `renderMap`); `app.js` keeps a "Moved … m" note with Undo in localStorage `antennaBearing.nudge`. Site records carry ACMA's position accuracy (`p`: 100 = within 100 m, 0 = unknown, left out = within 10 m).
+- **Notice:** a "Before you aim" sheet shows once on first open (localStorage `antennaBearing.noticeSeen` = `NOTICE_VERSION`); the full notice is under **Notice** in the footer. The wording was agreed with the user: guide only, check coordinates, magnetic bearing on the compass (declination already applied), confirm by signal level, provided as is (Wireless Network Ballarat). Don't claim "internal only" or elevation angles: the page is public and compass-only.
 - **2030:** WMM2025 expires on 1 Jan 2030. Replace `js/wmm2025.js` and `tests/wmm2025_test_values.js` from NOAA's next model.
 
 ## Commands
