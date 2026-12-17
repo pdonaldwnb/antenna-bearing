@@ -32,5 +32,5 @@ A phone web page for lining up antennas: distance, plus true and magnetic bearin
 - After any page change, bump `CACHE` in `sw.js`. On the iPhone shortcut, a new version now shows on the next open with signal (before ab-v5 it needed a full close and reopen). Deleting the shortcut also deletes its saved sites.
 
 ## Possible Next Steps (none requested)
-- Amateur repeaters (left out on purpose).
+- (Amateur repeaters: not wanted, decided 17 Dec 2026. Keep them out.)
 - **Before 2030:** replace `js/wmm2025.js` and its test values with NOAA's next magnetic model.
