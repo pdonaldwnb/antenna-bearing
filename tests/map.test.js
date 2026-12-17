@@ -33,10 +33,10 @@ function tilesAt(style, zoom) {
 
 test("map zooms to 21", () => equal(MAX_ZOOM, 21));
 
-test("satellite past zoom 18 enlarges zoom-18 tiles", () => {
+test("satellite past zoom 19 enlarges zoom-19 tiles", () => {
   const t = tilesAt("satellite", 21);
-  equal(t.size, "2048px", "tile size");
-  assert(t.src.includes("/tile/18/"), `uses zoom 18 tiles: ${t.src}`);
+  equal(t.size, "1024px", "tile size");
+  assert(t.src.includes("/tile/19/"), `uses zoom 19 tiles: ${t.src}`);
   assert(t.count <= 4, "only a few tiles");
 });
 
@@ -47,7 +47,7 @@ test("street past zoom 19 enlarges zoom-19 tiles", () => {
 });
 
 test("tiles are normal size up to each source's own detail", () => {
-  equal(tilesAt("satellite", 18).size, "256px");
+  equal(tilesAt("satellite", 19).size, "256px");
   equal(tilesAt("street", 19).size, "256px");
 });
 

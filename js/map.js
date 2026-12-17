@@ -15,7 +15,7 @@ export const SOURCES = {
   satellite: {
     url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
     attrib: "Imagery © Esri, Maxar, Earthstar Geographics",
-    maxNative: 18,
+    maxNative: 19,
   },
 };
 

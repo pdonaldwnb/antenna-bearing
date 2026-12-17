@@ -19,7 +19,7 @@ A phone web page (iPhone/iPad, offline-capable) giving distance, true and magnet
   - ACMA frequencies are in Hz. Real towers are often named "X km NNW of Town", so don't filter on "km of".
   - Left out on purpose: expired licences, ambulatory (portable) and amateur licences.
   - Page code: `js/acma.js` (loading, search, alignment; tested in `tests/acma.test.js`) and `js/acma-ui.js` (Nearby list in the To card or full screen via the slider, Site antennas card, map pins). The site files load only when first used.
-- **Map:** `js/map.js` keeps the results map's view between redraws (GPS updates don't move it); it fits both points only on first draw, a new far end, or **Fit**. Zoom goes to 21: tiles are enlarged past each source's `maxNative` (satellite 18, street 19), as the user chose.
+- **Map:** `js/map.js` keeps the results map's view between redraws (GPS updates don't move it); it fits both points only on first draw, a new far end, or **Fit**. Zoom goes to 21: tiles are enlarged past each source's `maxNative` (satellite 19, street 19), as the user chose.
 - **2030:** WMM2025 expires on 1 Jan 2030. Replace `js/wmm2025.js` and `tests/wmm2025_test_values.js` from NOAA's next model.
 
 ## Commands
