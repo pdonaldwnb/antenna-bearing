@@ -31,6 +31,7 @@ import sys
 import tempfile
 import urllib.request
 import zipfile
+from collections import Counter
 
 RRL_URL = "https://cdn.acma.gov.au/rrl/spectra_rrl.zip"
 ATTRIBUTION = "Based on Australian Communications and Media Authority information"
@@ -116,6 +117,12 @@ def carrier_code(licensee):
     return None
 
 
+def beamwidth(text):
+    """Horizontal beam width in whole degrees, or None if not given."""
+    b = number(text)
+    return round(b) if b and 0 < b < 360 else None
+
+
 def azimuth(text):
     a = number(text)
     if a is None:
@@ -158,8 +165,10 @@ def build(zf):
         name = " ".join((r["LICENCEE"] or "").split())
         clients[r["CLIENT_NO"]] = PRIVATE if r["CLIENT_TYPE_ID"] == PERSON_CLIENT_TYPE else (name or "Unknown")
 
-    cell = {}   # site id -> {"c": set, "b": set, "s": {code: set}}
-    lmr = {}    # site id -> set of (licensee, MHz, T/R, az, kind)
+    widths = {r["ANTENNA_ID"]: beamwidth(r["H_BEAMWIDTH"]) for r in read_csv(zf, "antenna.csv")}
+
+    cell = {}   # site id -> {"c": set, "b": set, "s": {code: {az: Counter of beam widths}}}
+    lmr = {}    # site id -> set of (licensee, MHz, T/R, az, kind, beam width)
     for r in read_csv(zf, "device_details.csv"):
         site = sites.get(r["SITE_ID"])
         lic = licences.get(r["LICENCE_NO"])
@@ -178,17 +187,28 @@ def build(zf):
                 c["b"].add(band)
                 az = azimuth(r["AZIMUTH"])
                 if az is not None:
-                    c["s"].setdefault(code, set()).add(az)
+                    bw = widths.get(r["ANTENNA_ID"])
+                    counts = c["s"].setdefault(code, {}).setdefault(az, Counter())
+                    if bw:
+                        counts[bw] += 1
                 continue
 
         if LMR_MIN_MHZ <= mhz <= LMR_MAX_MHZ:
             kind = lmr_kind(lic_type, category)
             if kind:
                 tr = r["DEVICE_TYPE"] if r["DEVICE_TYPE"] in ("T", "R") else ""
+                az = azimuth(r["AZIMUTH"])
                 lmr.setdefault(r["SITE_ID"], set()).add(
-                    (licensee, round(mhz, 5), tr, azimuth(r["AZIMUTH"]), kind))
+                    (licensee, round(mhz, 5), tr, az, kind, widths.get(r["ANTENNA_ID"]) if az is not None else None))
 
     return sites, dropped, cell, lmr
+
+
+def typical(counts):
+    """Most common beam width (the narrower one on a tie), or None."""
+    if not counts:
+        return None
+    return min(counts, key=lambda b: (-counts[b], b))
 
 
 def cellular_json(sites, cell, built):
@@ -198,7 +218,12 @@ def cellular_json(sites, cell, built):
         s = dict(sites[sid])
         s["c"] = sorted(c["c"], key=order.get)
         s["b"] = sorted(c["b"])
-        s["s"] = {k: sorted(v) for k, v in sorted(c["s"].items(), key=lambda kv: order[kv[0]])}
+        carriers = sorted(c["s"].items(), key=lambda kv: order[kv[0]])
+        s["s"] = {k: sorted(v) for k, v in carriers}
+        # Beam width per azimuth, in the same order as "s" (the most common one; null if none listed).
+        w = {k: [typical(v[az]) for az in sorted(v)] for k, v in carriers}
+        if any(x is not None for ws in w.values() for x in ws):
+            s["w"] = w
         out.append(s)
     out.sort(key=lambda s: s["id"])
     return {
@@ -216,10 +241,11 @@ def lmr_json(sites, lmr, built):
     out = []
     for sid, entries in lmr.items():
         s = dict(sites[sid])
-        # [licensee index, MHz, "T"/"R", azimuth or null, kind index]
-        s["x"] = sorted(([ni[e[0]], e[1], e[2], e[3], ki[e[4]]] for e in entries),
+        # [licensee index, MHz, "T"/"R", azimuth or null, kind index, beam width or null]
+        s["x"] = sorted(([ni[e[0]], e[1], e[2], e[3], ki[e[4]], e[5]] for e in entries),
                         # Sort on every field, so the order never changes between runs.
-                        key=lambda x: (names[x[0]], x[1], x[2], -1 if x[3] is None else x[3], x[4]))
+                        key=lambda x: (names[x[0]], x[1], x[2], -1 if x[3] is None else x[3], x[4],
+                                       -1 if x[5] is None else x[5]))
         out.append(s)
     out.sort(key=lambda s: s["id"])
     return {

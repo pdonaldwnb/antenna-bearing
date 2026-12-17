@@ -7,6 +7,13 @@ import {
 } from "./acma.js";
 import { fmtDistance, fmtBearing } from "./format.js";
 import { MAX_ZOOM, SOURCES, project, drawTiles, offlineNotice, redrawMap } from "./map.js";
+import { siteSectors, sectorPolygon, coneRadius } from "./sectors.js";
+
+// Sector colours: the carrier badges' colours, purple for 400–520 MHz.
+const SECTOR_COLOURS = { T: "#1565c0", O: "#0b8f6a", V: "#d32f2f", L: "#7b4fc9" };
+const SECTOR_NAMES = { T: "Telstra", O: "Optus", V: "Vodafone", L: "400–520 MHz" };
+const TICK_PX = 42;          // length of a direction tick for sectors not facing you
+const OMNI_PX = 56;          // radius of the dashed ring for antennas with no direction
 
 const PREFS_KEY = "antennaBearing.acma";
 const NEARBY_M = 50000;
@@ -54,7 +61,10 @@ function getLayer(layer) {
   return loadLayer(layer).then((d) => {
     const fresh = !data[layer];
     data[layer] = d;
-    if (fresh) document.dispatchEvent(new Event("acmaloaded"));
+    if (fresh) {
+      document.dispatchEvent(new Event("acmaloaded"));
+      redrawMap();            // sector cones need the site's records
+    }
     return d;
   });
 }
@@ -395,6 +405,7 @@ function pin(s, x, y, selected) {
 
 /** Passed to renderMap: draws the layer switches and site pins. */
 export function mapOverlay(container, view) {
+  drawSectors(container, view);
   const toggles = el("div", "map-layers");
   for (const [layer, label] of [["cell", "● Mobile"], ["lmr", "■ 400–520"]]) {
     const b = button(`${prefs.mapLayers[layer] ? "on" : ""} ml-${layer}`, label, () => {
@@ -435,6 +446,83 @@ export function mapOverlay(container, view) {
   (view.controls || container).appendChild(toggles);
 }
 
+// ---------------------------------------------------------------- sector cones
+
+/** The chosen ACMA site's records, if it is the far end now in use, with that far end and its results. */
+function chosenSiteNow() {
+  if (!lastCard) return null;
+  const [to, r, at] = lastCard;
+  const s = prefs.site;
+  if (!s || !to || !r || r.samePoint || !at || quickDistance(s.lat, s.lon, at.lat, at.lon) > 2) return null;
+  const records = Object.keys(LAYERS).map((l) => data[l]?.sites.find((x) => x.id === s.id)).filter(Boolean);
+  return records.length ? { to, r, records } : null;
+}
+
+/**
+ * Under the pins: a full cone for each antenna facing you, a short tick for
+ * each other direction, and a dashed ring if some antennas list no direction.
+ */
+function drawSectors(layer, view) {
+  const now = chosenSiteNow();
+  if (!now) return;
+  const { to, r, records } = now;
+  const { sectors, omni } = siteSectors(records, r.backTrue);
+  const c = view.toXY(to.lat, to.lon);
+  const radius = coneRadius(r.distance);
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "sectors");
+  const add = (tag, attrs) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    svg.appendChild(e);
+  };
+  if (omni) {
+    add("circle", { cx: c.x, cy: c.y, r: OMNI_PX, fill: SECTOR_COLOURS.L, "fill-opacity": 0.08,
+      stroke: SECTOR_COLOURS.L, "stroke-width": 2, "stroke-dasharray": "6 5" });
+  }
+  // Facing cones, the best-aimed drawn last (on top).
+  for (const s of sectors.filter((x) => x.facing).reverse()) {
+    const pts = sectorPolygon(to.lat, to.lon, s.az, s.bw, radius)
+      .map((p) => { const q = view.toXY(p.lat, p.lon); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; });
+    add("path", { d: `M${pts.join("L")}Z`, fill: SECTOR_COLOURS[s.who], "fill-opacity": 0.28,
+      stroke: SECTOR_COLOURS[s.who], "stroke-width": 2, "stroke-linejoin": "round" });
+  }
+  for (const s of sectors.filter((x) => !x.facing)) {
+    const a = (s.az * Math.PI) / 180;
+    const x2 = c.x + TICK_PX * Math.sin(a), y2 = c.y - TICK_PX * Math.cos(a);
+    add("line", { x1: c.x, y1: c.y, x2, y2, stroke: "#fff", "stroke-width": 6, "stroke-linecap": "round" });
+    add("line", { x1: c.x, y1: c.y, x2, y2, stroke: SECTOR_COLOURS[s.who], "stroke-width": 3.5, "stroke-linecap": "round" });
+  }
+  layer.appendChild(svg);
+}
+
+/** The line under the map: which sectors face you. */
+function showSectorLine() {
+  const line = document.getElementById("sectorLine");
+  if (!line) return;
+  const now = chosenSiteNow();
+  if (!now) { line.hidden = true; return; }
+  const { sectors, omni } = siteSectors(now.records, now.r.backTrue);
+  const swatch = (who) => { const s = el("span", "sw"); s.style.background = SECTOR_COLOURS[who]; return s; };
+  const describe = (s) => `${SECTOR_NAMES[s.who]} ${s.az}° (${Math.round(s.off)}° off, ${s.inBeam ? "inside" : "outside"} its ${s.bw}° beam)`;
+  const parts = [];
+  const facing = sectors.filter((s) => s.facing);
+  if (facing.length) {
+    parts.push(el("b", "", "Facing you: "));
+    facing.forEach((s, i) => parts.push(...(i ? [" · "] : []), swatch(s.who), describe(s)));
+  } else if (sectors.length) {
+    parts.push(el("b", "", "No sector faces you. "), "Nearest: ", swatch(sectors[0].who), describe(sectors[0]));
+  }
+  if (omni) {
+    if (parts.length) parts.push(el("br"));
+    parts.push(swatch("L"), sectors.length ? "Some antennas have no direction on the licence (dashed ring)." :
+      "No antenna directions on the licence (omni / unspecified): check on site.");
+  }
+  line.replaceChildren(...parts);
+  line.hidden = !parts.length;
+}
+
 function popup(container, s, p, view) {
   container.querySelector(".pop")?.remove();
   const box = el("div", "pop");
@@ -467,6 +555,7 @@ function popup(container, s, p, view) {
  */
 export function showSiteCard(to, r, at = to) {
   lastCard = [to, r, at];
+  showSectorLine();
   const card = document.getElementById("siteCard");
   const s = prefs.site;
   if (!s || !to || !r || r.samePoint || !at || quickDistance(s.lat, s.lon, at.lat, at.lon) > 2) {

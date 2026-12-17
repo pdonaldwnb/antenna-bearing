@@ -375,7 +375,8 @@ function setupGestures(container) {
     pinMoving = true;
     swallowClick = true;
     container.classList.add("moving-far");
-    const svg = container.querySelector(".map-layer svg");
+    container.querySelector(".map-layer svg.sectors")?.setAttribute("display", "none");
+    const svg = container.querySelector(".map-layer svg:not(.sectors)");
     const ghost = svg.querySelector(".ghost");
     ghost.setAttribute("cx", f.x); ghost.setAttribute("cy", f.y); ghost.removeAttribute("display");
     svg.querySelector(".ring").removeAttribute("display");
@@ -392,7 +393,7 @@ function setupGestures(container) {
     const x = p.x + moving.offX, y = p.y + moving.offY;
     const ll = unproject(state.cx - w / 2 + x, state.cy - h / 2 + y, state.zoom);
     moving.lat = ll.lat; moving.lon = ll.lon;
-    const svg = container.querySelector(".map-layer svg");
+    const svg = container.querySelector(".map-layer svg:not(.sectors)");
     for (const ln of svg.querySelectorAll(".ln")) { ln.setAttribute("x2", x); ln.setAttribute("y2", y); }
     for (const c of svg.querySelectorAll(".far, .ring")) { c.setAttribute("cx", x); c.setAttribute("cy", y); }
     const t = svg.querySelector(".far-l");

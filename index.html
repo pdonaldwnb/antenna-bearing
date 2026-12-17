@@ -101,6 +101,7 @@
       <a id="gmapsLink" class="button" target="_blank" rel="noopener">Open in Google Maps</a>
     </div>
     <div id="map" class="map"></div>
+    <div id="sectorLine" class="sector-line" hidden></div>
     <div id="mapHint" class="map-hint"></div>
     <div id="movedBar" class="moved" hidden><span id="movedText"></span> <button type="button" id="undoMoveBtn">Undo</button></div>
   </section>
@@ -125,6 +126,7 @@
   <footer>
     Wireless Network Ballarat engineering tool · a guide only: confirm on site.
     <button type="button" id="noticeToggle" class="link" aria-expanded="false" aria-controls="noticeFull">Notice ▾</button>
+    <br>
     <div id="noticeFull" class="notice-full" hidden>
           <p>Bearings and distances are a guide for antenna alignment only. Check coordinates against site documentation before aiming.</p>
           <p>Set the magnetic bearing on your compass (declination is already applied); true bearings are for maps. Confirm final alignment by received signal level on site.</p>

@@ -34,14 +34,14 @@ export function normalise(layer, json) {
     return json.sites.map((s) => ({
       layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n, prec: s.p ?? 10,
       carriers: s.c, bands: s.b,
-      // One entry per antenna direction: {who: "T", az}
-      sectors: Object.entries(s.s || {}).flatMap(([who, azs]) => azs.map((az) => ({ who, az }))),
+      // One entry per antenna direction: {who: "T", az, bw}  (bw: beam width in degrees, or null)
+      sectors: Object.entries(s.s || {}).flatMap(([who, azs]) => azs.map((az, i) => ({ who, az, bw: s.w?.[who]?.[i] ?? null }))),
     }));
   }
   return json.sites.map((s) => ({
     layer, id: s.id, lat: s.lat, lon: s.lon, name: s.n, prec: s.p ?? 10,   // prec: metres, 0 = unknown
-    // {who: "Licensee name", mhz, tr: "T"|"R"|"", az: number|null, kind}
-    systems: s.x.map(([w, mhz, tr, az, k]) => ({ who: json.licensees[w], mhz, tr, az, kind: json.kinds[k] })),
+    // {who: "Licensee name", mhz, tr: "T"|"R"|"", az: number|null, kind, bw: beam width or null}
+    systems: s.x.map(([w, mhz, tr, az, k, bw]) => ({ who: json.licensees[w], mhz, tr, az, kind: json.kinds[k], bw: bw ?? null })),
   }));
 }
 
