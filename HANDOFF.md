@@ -16,11 +16,11 @@ A phone web page for lining up antennas: distance, plus true and magnetic bearin
 - **Map (17 Dec 2026):** the results map can be dragged and zoomed (pinch, double-tap, wheel, + −) to zoom 21, with tiles enlarged past zoom 19 (satellite and street). GPS updates keep your view; **Fit** button, and it refits when the far end changes.
 - **Fine-tune far end (17 Dec 2026):** press and hold the red Far end pin and drag; live bearing in a pill on the map, "Moved … m" note with Undo (kept across reloads), and an ACMA accuracy line under the map.
 - **Notice (17 Dec 2026):** "Before you aim" sheet once on first open, full notice under **Notice** in the footer, version line from `js/version.js` (kept equal to `CACHE` by a test).
-- **Sector cones (18 Dec 2026):** for a chosen ACMA site, cones for antennas facing you (real beam widths from ACMA), ticks for the rest, dashed ring for no direction, and a "Facing you" line under the map.
+- **Sector cones (18 Dec 2026):** for a chosen ACMA site, cones for antennas facing you (real beam widths from ACMA), ticks for the rest, dashed ring for no direction, and a "Facing you" line under the map, with a Show slider to turn them off (remembered).
 
 ## Files/State
 - Folder `C:\Projects\Claude Code Projects\Antenna Bearing`, its own git repo, on `main`, pushed.
-- Code: `index.html`, `css/style.css`, `js/` (`app.js` wiring, `geodesic.js`, `wmm.js` + `wmm2025.js`, `parse.js`, `calc.js`, `format.js`, `sites.js`, `map.js`, `picker.js`, `acma.js`, `acma-ui.js`), `sw.js` (offline copy, cache `ab-v10`).
+- Code: `index.html`, `css/style.css`, `js/` (`app.js` wiring, `geodesic.js`, `wmm.js` + `wmm2025.js`, `parse.js`, `calc.js`, `format.js`, `sites.js`, `map.js`, `picker.js`, `acma.js`, `acma-ui.js`), `sw.js` (offline copy, cache `ab-v11`).
 - ACMA data: `data/*.json`, built by `scripts/build-acma-vic.py`, updated by `.github/workflows/update-acma-data.yml`.
 - Checks: serve the folder and open `/tests/`.
 - Design and plan: `docs/superpowers/`. Mockups in `.mockups/` (not in git), including `acma-sites.html`.

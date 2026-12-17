@@ -38,6 +38,7 @@ function readPrefs() {
     layer: p.layer === "lmr" ? "lmr" : "cell",
     carrier: ["T", "O", "V"].includes(p.carrier) ? p.carrier : "",
     mapLayers: { cell: !!p.mapLayers?.cell, lmr: !!p.mapLayers?.lmr },
+    sectors: p.sectors !== false,           // sector cones on the map (on unless turned off)
     site: p.site && Number.isFinite(p.site.lat) ? p.site : null,
   };
 }
@@ -90,6 +91,14 @@ export function initNearby(h) {
   document.getElementById("nearbyBtn").onclick = () => {
     if (prefs.layout === "full") openSheet();
     else togglePanel();
+  };
+  const sw = document.getElementById("sectorSwitch");
+  sw.checked = prefs.sectors;
+  sw.onchange = () => {
+    prefs.sectors = sw.checked;
+    savePrefs();
+    showSectorLine();
+    redrawMap();
   };
   // Load what a remembered site or map layer needs, quietly.
   if (prefs.site) getLayer(prefs.site.layer).then(() => lastCard && showSiteCard(...lastCard)).catch(() => {});
@@ -463,6 +472,7 @@ function chosenSiteNow() {
  * each other direction, and a dashed ring if some antennas list no direction.
  */
 function drawSectors(layer, view) {
+  if (!prefs.sectors) return;
   const now = chosenSiteNow();
   if (!now) return;
   const { to, r, records } = now;
@@ -499,10 +509,17 @@ function drawSectors(layer, view) {
 
 /** The line under the map: which sectors face you. */
 function showSectorLine() {
-  const line = document.getElementById("sectorLine");
-  if (!line) return;
+  const box = document.getElementById("sectorBox"), line = document.getElementById("sectorLine");
+  if (!box) return;
   const now = chosenSiteNow();
-  if (!now) { line.hidden = true; return; }
+  box.hidden = !now;
+  if (!now) return;
+  document.getElementById("sectorSwitch").checked = prefs.sectors;
+  line.classList.toggle("off", !prefs.sectors);
+  if (!prefs.sectors) {
+    line.textContent = "Sectors hidden. Turn on to see which antennas face you.";
+    return;
+  }
   const { sectors, omni } = siteSectors(now.records, now.r.backTrue);
   const swatch = (who) => { const s = el("span", "sw"); s.style.background = SECTOR_COLOURS[who]; return s; };
   const describe = (s) => `${SECTOR_NAMES[s.who]} ${s.az}° (${Math.round(s.off)}° off, ${s.inBeam ? "inside" : "outside"} its ${s.bw}° beam)`;
@@ -520,7 +537,6 @@ function showSectorLine() {
       "No antenna directions on the licence (omni / unspecified): check on site.");
   }
   line.replaceChildren(...parts);
-  line.hidden = !parts.length;
 }
 
 function popup(container, s, p, view) {

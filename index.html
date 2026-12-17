@@ -101,7 +101,13 @@
       <a id="gmapsLink" class="button" target="_blank" rel="noopener">Open in Google Maps</a>
     </div>
     <div id="map" class="map"></div>
-    <div id="sectorLine" class="sector-line" hidden></div>
+    <div id="sectorBox" class="sector-box" hidden>
+      <div class="sector-head">
+        <b>Antenna sectors</b>
+        <label class="switch"><span class="switch-text">Show</span><input type="checkbox" role="switch" id="sectorSwitch" checked><span class="track"></span></label>
+      </div>
+      <div id="sectorLine" class="sector-line"></div>
+    </div>
     <div id="mapHint" class="map-hint"></div>
     <div id="movedBar" class="moved" hidden><span id="movedText"></span> <button type="button" id="undoMoveBtn">Undo</button></div>
   </section>
