@@ -1,6 +1,6 @@
 // The page's version, shown in the footer. Change it together with CACHE in
 // sw.js ("ab-v" + VERSION): a check in tests/ fails if they differ.
-export const VERSION = 14;
+export const VERSION = 15;
 export const UPDATED = "2026-12-19";
 
 // Bump when the notice wording changes, so everyone sees it once more.

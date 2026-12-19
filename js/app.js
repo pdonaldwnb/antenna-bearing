@@ -9,6 +9,7 @@ import { renderMap, moveFarEnd } from "./map.js";
 import { openPicker } from "./picker.js";
 import { initNearby, mapOverlay, showSiteCard, chosenSite } from "./acma-ui.js";
 import { VERSION, UPDATED, NOTICE_VERSION } from "./version.js";
+import { askConfirm, askText } from "./ask.js";
 
 const $ = (id) => document.getElementById(id);
 const SETTLED_ACCURACY_M = 10;
@@ -126,18 +127,19 @@ $("siteSelect").onchange = () => {
   update();
 };
 
-$("saveSiteBtn").onclick = () => {
+$("saveSiteBtn").onclick = async () => {
   const to = parseCoords($("toInput").value);
   if (to.error) { $("toError").textContent = "Enter the far end's coordinates first, then Save."; return; }
-  const name = (prompt("Name for this site:", $("siteSelect").value) || "").trim();
+  const name = ((await askText("Name for this site", $("siteSelect").value)) || "").trim();
   if (!name) return;
   saveSite(name, to.lat, to.lon);
   refreshSites(name);
 };
 
-$("deleteSiteBtn").onclick = () => {
+$("deleteSiteBtn").onclick = async () => {
   const name = $("siteSelect").value;
-  if (name && confirm(`Delete saved site “${name}”?`)) { deleteSite(name); refreshSites(); }
+  if (!name) return;
+  if (await askConfirm(`Delete “${name}”?`, "This saved site is removed from this phone. It can't be undone.")) { deleteSite(name); refreshSites(); }
 };
 
 // ---- Results ----
