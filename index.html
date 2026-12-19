@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bearing">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" id="themeColor" content="#e8f7f5">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="themeColor" content="#282261">
 <script>
   // Pick light or dark before the page draws: the saved choice, else the phone's setting.
   (function () {
@@ -24,7 +24,10 @@
 <body>
 <main>
   <header class="topbar">
-    <h1>Bearing</h1>
+    <div class="brand">
+      <span class="wnb" aria-hidden="true">WNB</span>
+      <div class="brand-text"><h1>Antenna Bearing</h1><span>Wireless Network Ballarat</span></div>
+    </div>
     <button type="button" id="themeBtn" class="theme-btn" aria-label="Switch to dark">☾</button>
   </header>
 
@@ -141,6 +144,7 @@
     Bearings on the WGS84 ellipsoid. Magnetic from WMM2025 (valid to 2030).<br>
     Tower and licence data: Based on Australian Communications and Media Authority information.<br>
     Nothing you enter leaves this device.<br>
+    Wireless Network Ballarat · SCADA · Telemetry · Radio · Electrical · 0417 521 328<br>
     <span id="versionLine">Antenna Bearing</span>
   </footer>
 </main>

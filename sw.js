@@ -1,6 +1,6 @@
 // Keeps a copy of the page on the device so it works without signal.
 // Change CACHE whenever any file below changes, so devices pick up the update.
-const CACHE = "ab-v12";   // must be "ab-v" + VERSION in js/version.js
+const CACHE = "ab-v13";   // must be "ab-v" + VERSION in js/version.js
 const FILES = [
   "./",
   "index.html",

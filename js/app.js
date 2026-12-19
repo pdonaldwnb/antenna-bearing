@@ -305,7 +305,7 @@ function applyTheme(theme) {
   const btn = $("themeBtn");
   btn.textContent = theme === "dark" ? "☀" : "☾";
   btn.setAttribute("aria-label", theme === "dark" ? "Switch to light" : "Switch to dark");
-  $("themeColor").setAttribute("content", theme === "dark" ? "#0a0e14" : "#e8f7f5");
+  $("themeColor").setAttribute("content", theme === "dark" ? "#1b1845" : "#282261");
 }
 $("themeBtn").onclick = () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
